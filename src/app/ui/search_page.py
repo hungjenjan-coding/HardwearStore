@@ -376,12 +376,13 @@ class SearchPage:
         print(company_id)
         display_text = ""  # 預設顯示文字
         print(company_id)
-        if '-' in company_id:  # 有輸入公司編號時向資料庫查詢
-            company = db.get_company(company_id)  # 回傳 Company 物件或 None
-            display_text = company.name if company is not None else "查無此公司"
-            self.company_label_2.setText(display_text)  # 填入顯示文字
-            if company is not None:   # 確定有這家公司才自動查詢（打到一半的編號不查）
-                self.refresh_query_table()
+        if '-' not in company_id:  # 有輸入'-'時向資料庫查詢
+            return 
+        company = db.get_company(company_id)  # 回傳 Company 物件或 None
+        display_text = company.name if company is not None else "查無此公司"
+        self.company_label_2.setText(display_text)  # 填入顯示文字
+        if company is not None:   # 確定有這家公司才自動查詢（打到一半的編號不查）
+            self.refresh_query_table()
         self._update_edit_header()   # 修改狀態：分隔列、標題的公司跟著改
 
     # ---------- 查詢 ----------

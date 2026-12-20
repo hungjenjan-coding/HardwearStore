@@ -68,7 +68,7 @@ def main():
     window = MyApp()
     window.show()
     b=datetime.today()
-    print(b-a)
+    print(f'開啟程式共花{b-a}秒')
     try:
         sys.exit(qt_app.exec())
     except SystemExit:

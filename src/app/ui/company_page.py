@@ -206,10 +206,13 @@ class CompanyPage:
         company_id = text_or_none(self.addcompanyID_lineedit)
         name = text_or_none(self.addcompanyname_lineedit)
         # 公司編號、名稱是必填（資料庫裡是 NOT NULL）
+
         if company_id is None or name is None:
             QMessageBox.warning(self.window, "資料不完整", "公司編號和公司名稱都要填。")
             return
-
+        if '-' not in company_id:
+            QMessageBox.warning(self.window, "資料不完整", "一定要有'-'。")
+            return
         settle_day = read_settle_day(self.settle_lineedit, self.settle_radiobutton)
         if settle_day is None:
             QMessageBox.warning(self.window, "結算日期錯誤", "結算日期請填 1~31 的數字，或勾「月底」。")
@@ -248,8 +251,9 @@ class CompanyPage:
         display_text = ""  # 預設顯示文字
         print(company_id)
         company = None
-        if '-' in company_id:  # 有輸入公司編號時向資料庫查詢
-            company = db.get_company(company_id)  # 回傳 Company 物件或 None
+        if '-' not in company_id:  # 有輸入'-'時向資料庫查詢
+            return
+        company = db.get_company(company_id)  # 回傳 Company 物件或 None
 
         if company is not None:
             display_text = [company.name,company.address,company.zip_code,company.settle_day]
