@@ -1,3 +1,7 @@
+# 備註下拉選單的常用選項（兩頁的備註格共用）；備註也可以直接打字，不一定要選這裡的
+NOTE_OPTIONS = ["友川", "磨利"]
+
+
 class Company:
     def __init__(self, company_id, name, address, zip_code, settle_day):
         print('models.py Company.__init__()')
@@ -25,7 +29,7 @@ class Item:
         self.teeth = teeth                     # 齒數
         self.note = note
         self.item_id = item_id          # 存進DB前是None，存完DB會補上真正的id
-        # 這一項是加工還是庫存（給之後的數據分析用）："加工" / "庫存" / None（不算，例如稅金、運費）
+        # 這一項是加工還是新品（給之後的數據分析用）："加工" / "新品" / None（不算，例如稅金、運費）
         self.source = source
 
 

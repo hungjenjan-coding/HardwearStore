@@ -817,6 +817,10 @@ font-family: &quot;Microsoft JhengHei&quot;</string>
           <height>30</height>
          </rect>
         </property>
+        <property name="styleSheet">
+         <string notr="true">font-size: 22px;
+font-family: &quot;Microsoft JhengHei&quot;</string>
+        </property>
        </widget>
        <widget class="QLabel" name="amount_label">
         <property name="geometry">

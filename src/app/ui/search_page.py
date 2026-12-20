@@ -1,32 +1,33 @@
 """
 第 2 頁「查詢/刪除/修改交易紀錄」
 
-畫面是組員用 Qt Designer 畫好的 HardwareStoreSalesSystem/app/ui/userinterface.ui，
+畫面是組員用 Qt Designer 畫好的 src/app/ui/userinterface.ui，
 這個檔案不畫畫面，只負責「按了會做什麼」：用元件的名字找到元件，再把按鈕接到函式。
 
 這個檔案做的事：
     查詢：依公司編號、日期區間、品名查詢，按「查詢」（search_pushbutton）→ 結果填進表格
-          （refresh_query_table；刪除、修改完也會自己重新查詢）
+          （refresh_query_table）。改開始 / 結束日期、改品名、打到存在的公司編號時會自動重新查詢，
+          刪除、修改完也會自己重新查詢。公司和品名都填時，只留兩邊都符合的單
     刪除：點選一列，按 🗑️（trash_pushbutton_2）→ 刪掉那一列所屬的整張單
     修改：點選一列，按 ✏️（pencil_pushbutton）→ 表格只剩那張單、可以直接改，
           改完按「更新交易紀錄」（updaterecord_pushbutton）存進資料庫；
           改到一半想放棄，再按一次 ✏️
     金額：點選一列 → 下方顯示那一列所屬那張單的 金額 / 稅 / 總計
-    公司：公司編號框（company_lineedit_2）和下拉選單（company_comboBox_2）互相連動
-          （查詢只讀編號框，下拉選單選了會把編號填進編號框）
+    公司：打公司編號（company_lineedit_2），旁邊的 company_label_2 就顯示公司名稱
+          （編號含「-」才去查；查無此公司會顯示「查無此公司」）。沒有公司下拉選單，查詢只讀編號框
     日期：結束日期（enddate_dateedit）預設改成今天
           （.ui 裡開始、結束日期都是 2000/1/1，不改的話查詢只會查到 2000/1/1 那天的單）
 
 表格每張單最上面有一條分隔列（單號、日期、公司），下面是 11 欄品項；每格都藏著單號，點哪一列都知道是哪張單。
-最後一欄「分類」（加工 / 庫存 / 不算）是下拉選單，故意超出表格寬度，要改的時候用橫向捲軸拉過去。
+最後一欄「分類」（加工 / 新品 / 不算）是下拉選單，故意超出表格寬度，要改的時候用橫向捲軸拉過去。
 
 用到的 .ui 元件名稱（如果組員改了 .ui 的名字，只要改 _find_widgets() 那一段）：
     page2title_text         頁面標題（修改中會顯示單號）
     company_lineedit_2      公司編號輸入框
-    company_comboBox_2      公司下拉選單
+    company_label_2         公司名稱（編號框旁邊）
     startdate_dateedit      開始日期
     enddate_dateedit        結束日期
-    itemname_lineedit       品名
+    itemname_comboBox       品名（下拉選單，可選也可直接打；選項來自 db.get_catalog_items）
     search_pushbutton       查詢
     iteminformation_table_2 結果表格
     trash_pushbutton_2      刪除
@@ -34,7 +35,7 @@
     updaterecord_pushbutton 更新交易紀錄（儲存修改）
     amount_lineedit / tax_lineedit / total_lineedit  金額 / 稅 / 總計
     invoice_pushbutton      匯出請款單（print_invoice）：用公司編號 + 開始/結束日期加進待印佇列，
-                            再問要不要現在合併印出（A6 請款單一張 A4 排 4 張，見 app/print.py）
+                            再問要不要現在合併印出（請款單一張 A4 排 6 張，見 app/print.py）
 
 整合進主視窗（mainwindow.py）：
     self.searchpage = SearchPage(self)
@@ -69,14 +70,14 @@ import sys
 from PyQt6.QtCore import QDate, Qt
 from PyQt6.QtGui import QCursor, QIcon
 from PyQt6.QtWidgets import (
-    QAbstractItemView, QComboBox, QDateEdit, QLabel, QLineEdit,
+    QAbstractItemView, QAbstractSpinBox, QComboBox, QDateEdit, QLabel, QLineEdit,
     QMessageBox, QPushButton, QTableWidget, QTableWidgetItem, QToolTip,
 )
 
 from app import database as db        # 之後用 db.函式名稱() 呼叫，例如 db.get_quote(1)
-from app.models import Item, Quote
+from app.models import Item, Quote, NOTE_OPTIONS
 from app import print as invoice_printer   # print 是內建函式的名字，取別名避免混淆
-from app.paths import asset_path   # asset_path("trash.png") → app/assets/ 裡圖片的完整路徑
+from app.paths import TAX_RATE, asset_path   # asset_path("trash.png") → app/assets/ 裡圖片的完整路徑；TAX_RATE 稅率（見 paths.py）
 from app.ui.source_dialog import (SOURCE_TEXTS, NO_SOURCE_TEXT, needs_source,
                                   source_to_text, text_to_source)
 
@@ -85,7 +86,7 @@ from app.ui.source_dialog import (SOURCE_TEXTS, NO_SOURCE_TEXT, needs_source,
 # 常數：整個檔案共用、不會變的值（習慣用全大寫命名）
 # ============================================================
 
-TAX_RATE = 0.05     # 營業稅 5%
+# 營業稅率 TAX_RATE 不在這裡定義：在 app/paths.py，預設 5%，可由 local/local_config.json 的 tax_rate 改
 
 
 def open_path(p):
@@ -128,7 +129,7 @@ def note_tip(note, font_pt=25):
 # 表格的 11 欄（查詢狀態、修改狀態都一樣）：
 #     品名 外徑 厚度 角度 內徑 齒數 數量 單價 總額 備註 分類
 # 前 10 欄是一般的格子，每欄對應 Item 物件的屬性：(畫面上的標題, Item 的屬性名稱, 要轉成什麼型別)
-# 最後一欄「分類」（加工 / 庫存 / 不算）是下拉選單，對應 item.source，故意放在表格寬度外面，
+# 最後一欄「分類」（加工 / 新品 / 不算）是下拉選單，對應 item.source，故意放在表格寬度外面，
 # 平常看不到，要改的時候再用下面的橫向捲軸拉過去。
 #
 # 單號、日期、公司是整張單的資料（在 Quote 物件上），不佔欄位，
@@ -153,7 +154,7 @@ COL_QTY = 6      # 數量
 COL_PRICE = 7    # 單價
 COL_AMOUNT = 8   # 總額
 COL_NOTE = 9     # 備註
-COL_SOURCE = 10  # 分類（加工 / 庫存 / 不算），下拉選單
+COL_SOURCE = 10  # 分類（加工 / 新品 / 不算），下拉選單
 
 # 每一格身上都藏著「這列屬於哪張單」的單號（畫面上看不到，程式用 data(ORDER_ID_ROLE) 讀）。
 # UserRole 是 Qt 留給程式自己存東西用的位置，不會顯示出來。
@@ -250,6 +251,8 @@ class SearchPage:
 
         # 修改狀態下正在改的那張單（Quote 物件）；None 代表不是修改狀態
         self.editing_quote = None
+        # 進入修改狀態前，搜尋列（公司、起訖日期）原本的值；離開修改狀態時還原
+        self._saved_filters = None
 
         # _updating 是一個「程式正在自己改表格，先別管」的旗子。
         # 原因：表格的格子一被改就會發出 itemChanged 訊號 → 觸發重算總額，
@@ -336,8 +339,8 @@ class SearchPage:
         """
         把使用者的動作接到處理函式：
             按「查詢」        → refresh_query_table
-            打公司編號       → _on_company_typed（下拉選單跟著選到那家公司）
-            選下拉選單        → _on_company_picked（編號框跟著填入編號）
+            改開始 / 結束日期、改品名 → 也是 refresh_query_table（自動重新查詢）
+            打公司編號       → on_company_id_changed（顯示公司名稱；有這家公司才重新查詢）
             點選表格某一列    → _on_selection_changed（下方顯示那張單的金額）
             表格某格被改      → _on_item_changed（修改狀態下自動算總額）
             按 🗑️            → delete_order
@@ -351,6 +354,7 @@ class SearchPage:
         # 日期、品名一改就自動重新查詢
         self.startdate_dateedit.dateChanged.connect(self.refresh_query_table)
         self.enddate_dateedit.dateChanged.connect(self.refresh_query_table)
+        self.enddate_dateedit.dateChanged.connect(self._update_edit_header)   # 修改狀態：日期跟著單走
         self.itemname_combobox.currentTextChanged.connect(self.refresh_query_table)
         self.iteminformation_table_2.itemSelectionChanged.connect(self._on_selection_changed)
         self.iteminformation_table_2.itemChanged.connect(self._on_item_changed)
@@ -359,10 +363,14 @@ class SearchPage:
         self.updaterecord_pushbutton.clicked.connect(self.save_edit)
         self.invoice_pushbutton.clicked.connect(self.print_invoice)
 
-    # ---------- 公司編號框 ↔ 下拉選單 連動 ----------
+    # ---------- 公司編號框 → 顯示公司名稱 ----------
 
     def on_company_id_changed(self):
-        """當公司編號輸入框內容改變時，呼叫 db.get_company 取得 Company 物件並顯示名稱"""
+        """
+        公司編號輸入框的字改變時呼叫：編號含「-」才用 db.get_company 查，
+        名稱（或「查無此公司」）顯示在 company_label_2；查到公司就重新查詢交易紀錄。
+        修改狀態下，順便把表格最上面的分隔列、標題換成新的公司（_update_edit_header）。
+        """
         print('search_page.py SearchPage.on_company_id_changed()')
         company_id = self.company_lineedit_2.text().strip()  # 去除前後空白
         print(company_id)
@@ -374,6 +382,7 @@ class SearchPage:
             self.company_label_2.setText(display_text)  # 填入顯示文字
             if company is not None:   # 確定有這家公司才自動查詢（打到一半的編號不查）
                 self.refresh_query_table()
+        self._update_edit_header()   # 修改狀態：分隔列、標題的公司跟著改
 
     # ---------- 查詢 ----------
 
@@ -410,7 +419,9 @@ class SearchPage:
 
     def refresh_query_table(self):
         """
-        按「查詢」時呼叫：查出符合條件的單，每張單先放一條分隔列，下面每個品項一列。
+        查出符合條件的單，每張單先放一條分隔列，下面每個品項一列。
+        呼叫時機：按「查詢」、改日期或品名、打到存在的公司編號、刪除或修改完、
+        新增頁存檔後（主視窗接線）、頁面剛建好時。
         有填品名的話，只顯示品名符合的那幾列（同一張單其他品項不顯示）。
         修改狀態下不查，避免把改到一半的表格蓋掉。
         """
@@ -441,7 +452,7 @@ class SearchPage:
 
     def _append_header_row(self, quote):
         """
-        在表格最下面加一條分隔列：10 格合併成一格，靠左顯示這張單的單號、日期、公司。
+        在表格最下面加一條分隔列：這一列的全部欄（品項 10 欄 + 分類）合併成一格，靠左顯示這張單的單號、日期、公司。
         分隔列不能改；格子上藏著單號，點分隔列也知道是哪張單。
         """
         print('search_page.py SearchPage._append_header_row()')
@@ -492,11 +503,25 @@ class SearchPage:
                 cell.setFlags(cell.flags() & ~Qt.ItemFlag.ItemIsEditable)
             if col == COL_NOTE:
                 cell.setToolTip(note_tip(item.note))   # 滑鼠停在備註上顯示完整備註
+                if editable:
+                    cell.setText("")   # 修改狀態的備註由下面的下拉選單負責，格子本身留空
             table.setItem(row, col, cell)
+
+        # 備註：修改狀態是下拉選單（友川 / 磨利），也可以直接打字；查詢狀態只顯示文字
+        if editable:
+            note_combo = QComboBox()
+            note_combo.setEditable(True)
+            note_combo.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)   # 打的字不要加進選單
+            note_combo.addItem("")   # 空白選項：可以把備註清掉
+            note_combo.addItems(NOTE_OPTIONS)
+            note_combo.setCurrentText(item.note or "")
+            note_combo.setToolTip(note_tip(item.note))
+            note_combo.currentTextChanged.connect(lambda text, w=note_combo: w.setToolTip(note_tip(text)))
+            table.setCellWidget(row, COL_NOTE, note_combo)
 
         # 分類：下拉選單放進格子裡（setCellWidget）
         combo = QComboBox()
-        combo.setEditable(True)   # 可以選，也可以直接打字；存檔時會檢查只能是 加工 / 庫存 / 不算
+        combo.setEditable(True)   # 可以選，也可以直接打字；存檔時會檢查只能是 加工 / 新品 / 不算
         combo.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)   # 打的字不要加進選單
         combo.addItems(SOURCE_TEXTS)
         combo.setCurrentText(source_to_text(item.source))
@@ -633,18 +658,53 @@ class SearchPage:
         self._updating = False
 
         self.search_pushbutton.setEnabled(False)
+        # 搜尋列在修改狀態下改當作這張單的「公司」和「日期」欄：
+        #   公司編號框 → 這張單的公司（可改）
+        #   右邊的日期框 → 這張單的日期（可改，值一開始就是該單的日期）
+        #   左邊的日期框 → 只讀（不用來查詢了，維持原樣）
+        # editing_quote 已經設好，所以下面改值觸發的重新查詢都會被擋下來，不會蓋掉表格
+        self._saved_filters = (self.company_lineedit_2.text(),
+                               self.startdate_dateedit.date(),
+                               self.enddate_dateedit.date(),
+                               self.startdate_dateedit.buttonSymbols(),
+                               self.company_label_2.text())
+        self.company_lineedit_2.setText(quote.company_id)
+        self.company_label_2.setText(quote.company_name)   # 編號沒變時 textChanged 不會觸發，名稱要自己填
+        self.enddate_dateedit.setDate(QDate.fromString(quote.order_date, "yyyy-MM-dd"))
+        self.startdate_dateedit.setReadOnly(True)
+        self.startdate_dateedit.setButtonSymbols(QAbstractSpinBox.ButtonSymbols.NoButtons)   # 藏掉月曆按鈕，才點不開
+
         # 標題顯示正在改哪一張，提醒使用者現在是修改狀態
-        # （.ui 裡標題的寬度有限，太長會被切掉，所以只放單號和公司編號）
-        self.page2title_text.setText(f"修改單號 {quote.order_id}（{quote.company_id}）")
+        self._update_edit_header()
         # 載入時稅金維持資料庫裡的數字；之後有改數量 / 單價才會重算
         self._update_edit_totals(recalc_tax=False)
+
+    def _update_edit_header(self, *_args):
+        """
+        修改狀態下，公司編號框或右邊日期框一改，就把最上面的分隔列和標題換成新的公司、日期。
+        不是修改狀態就什麼都不做。
+        （.ui 裡標題的寬度有限，太長會被切掉，所以標題只放單號和公司編號）
+        """
+        print('search_page.py SearchPage._update_edit_header()')
+        quote = self.editing_quote
+        if quote is None:
+            return
+        company_id = self.company_lineedit_2.text().strip()
+        order_date = self.enddate_dateedit.date().toString("yyyy-MM-dd")
+        company_name = self.company_label_2.text()
+        self.page2title_text.setText(f"修改單號 {quote.order_id}（{company_id}）")
+        cell = self.iteminformation_table_2.item(0, 0)
+        if cell is not None:
+            self._updating = True   # setText 會發出 itemChanged，先擋住
+            cell.setText(f"單號 {quote.order_id}　{order_date}　{company_id} {company_name}")
+            self._updating = False
 
     def _on_item_changed(self, cell):
         """
         表格任何一格被改都會呼叫這裡（itemChanged 訊號）。只有修改狀態才要處理：
             改「數量」或「單價」→ 重算那列的總額
             改「品名」→ 改成稅金、運費的話，分類固定成「不算」並停用；改回一般品項就可以選
-            改「備註」→ 滑鼠提示換成新的備註
+        （備註是下拉選單，滑鼠提示在建立下拉選單時就接好了，不經過這裡）
         """
         print('search_page.py SearchPage._on_item_changed()')
         if self._updating or self.editing_quote is None:
@@ -656,10 +716,6 @@ class SearchPage:
             else:
                 combo.setCurrentText(NO_SOURCE_TEXT)
                 combo.setEnabled(False)
-        if cell.column() == COL_NOTE:
-            self._updating = True   # setToolTip 也會發出 itemChanged，先擋住
-            cell.setToolTip(note_tip(cell.text()))
-            self._updating = False
         if cell.column() in (COL_QTY, COL_PRICE):
             row = cell.row()
             qty = to_number(self._text(row, COL_QTY), int)
@@ -675,7 +731,7 @@ class SearchPage:
         """
         修改狀態下，從表格算出金額 / 稅 / 總計，顯示在下方。
         有稅金那列的話：
-            recalc_tax=True （預設）：把稅金重算成金額 × 5%，填回稅金那列
+            recalc_tax=True （預設）：把稅金重算成金額 × TAX_RATE，填回稅金那列
             recalc_tax=False（剛載入時）：不重算，直接用表格裡原本的稅金
         """
         print('search_page.py SearchPage._update_edit_totals()')
@@ -723,8 +779,15 @@ class SearchPage:
             return
 
         old = self.editing_quote
+        # 公司、日期以搜尋列的框為準（修改狀態下那兩個框就是這張單的公司和日期）
+        company_id = self.company_lineedit_2.text().strip()
+        company = db.get_company(company_id) if company_id else None
+        if company is None:
+            QMessageBox.warning(self.window, "資料有誤", f"查無公司編號「{company_id}」，請確認上方的公司編號。")
+            return
+        order_date = self.enddate_dateedit.date().toString("yyyy-MM-dd")
         # Quote(公司編號, 日期, 公司名稱, 品項 list, 單號)；有單號 update_quote 才知道要改哪一張
-        quote = Quote(old.company_id, old.order_date, old.company_name, items, old.order_id)
+        quote = Quote(company.company_id, order_date, company.name, items, old.order_id)
         result = db.update_quote(quote)   # 成功回傳 "Success"，失敗回傳錯誤種類
         if result != "Success":
             QMessageBox.critical(self.window, "更新失敗", f"資料庫回傳：{result}")
@@ -865,10 +928,33 @@ class SearchPage:
             table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
             self.page2title_text.setText(self.original_title)
             self.search_pushbutton.setEnabled(True)
+            self._restore_filters()
         self.refresh_query_table()   # 裡面會清空下方的金額 / 稅 / 總計
 
+    def _restore_filters(self):
+        """離開修改狀態：公司編號框、兩個日期框還原成進入修改前的樣子，左邊日期框恢復可改"""
+        print('search_page.py SearchPage._restore_filters()')
+        self.startdate_dateedit.setReadOnly(False)
+        if self._saved_filters is None:
+            return
+        company_text, start_date, end_date, symbols, company_name = self._saved_filters
+        self._saved_filters = None
+        self.startdate_dateedit.setButtonSymbols(symbols)
+        # 還原時不要每改一個框就觸發一次查詢，最後由 _end_edit 查一次
+        for widget in (self.company_lineedit_2, self.startdate_dateedit, self.enddate_dateedit):
+            widget.blockSignals(True)
+        self.company_lineedit_2.setText(company_text)
+        self.startdate_dateedit.setDate(start_date)
+        self.enddate_dateedit.setDate(end_date)
+        for widget in (self.company_lineedit_2, self.startdate_dateedit, self.enddate_dateedit):
+            widget.blockSignals(False)
+        self.company_label_2.setText(company_name)   # 公司名稱標籤也還原
+
     def _text(self, row, col):
-        """拿第 row 列、第 col 欄的文字（已經去掉前後空白）"""
+        """拿第 row 列、第 col 欄的文字（已經去掉前後空白）；格子裡放的是下拉選單的（備註、分類）就拿選單的字"""
         print('search_page.py SearchPage._text()')
+        widget = self.iteminformation_table_2.cellWidget(row, col)
+        if isinstance(widget, QComboBox):
+            return widget.currentText().strip()
         cell = self.iteminformation_table_2.item(row, col)
         return cell.text().strip() if cell else ""

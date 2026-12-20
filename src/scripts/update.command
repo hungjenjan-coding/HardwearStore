@@ -31,7 +31,7 @@
 #   --allow-no-db   do not ask when local/shop.db is missing
 # ============================================================
 
-ZIP_URL='https://github.com/hungjenjan-coding/Python_HardwareStore_SalesRecordSystem_FinalProject/archive/refs/heads/main.zip'
+ZIP_URL='https://github.com/hungjenjan-coding/HardwearStore/archive/refs/heads/main.zip'
 
 # ---------- run from a temp copy ----------
 # bash reads a script while it runs, and this file is moved away during the update.
@@ -136,11 +136,11 @@ else
     [ $? -le 1 ] || fail "Update did not finish: cannot unpack the download."
 fi
 
-# The zip holds one top folder (<repo>-main); the program is in its HardwareStoreSalesSystem subfolder.
+# The zip holds one top folder (<repo>-main); the program is in its src subfolder.
 SRC=""
 for d in "$EXTRACT"/*/; do
-    if [ -f "${d}HardwareStoreSalesSystem/main.py" ]; then
-        SRC="${d}HardwareStoreSalesSystem"
+    if [ -f "${d}src/main.py" ]; then
+        SRC="${d}src"
         break
     fi
 done

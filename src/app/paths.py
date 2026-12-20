@@ -4,7 +4,7 @@ import os
 # 專案最外層（main.py 所在的資料夾）的絕對路徑
 # dirname是拿掉路徑的最後一段
 # abspath是計算此檔案的絕對路徑
-# 所以BASE_DIR是此檔案的上兩層，也就是C:xxxx\\xxx\\x\\HardwareStoreSalesSystem
+# 所以BASE_DIR是此檔案的上兩層，也就是 repo 裡的 src 資料夾（C:\\xxx\\HardwearStore\\src）
 # 如果這個檔案要動層次，這行要改
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -31,11 +31,16 @@ os.makedirs(LOCAL_DIR, exist_ok=True)
 # ============================================================
 # 本機設定檔 local/local_config.json（不進 git，update.bat 更新時會保留）
 # 「只有這台電腦才需要」的設定寫在這裡，不要去改程式碼，不然更新後會被蓋掉。
-# 沒有這個檔、或檔案壞掉，就全部用下面的預設值。範例見 local_config.example.json。
+# 沒有這個檔、或檔案壞掉，就全部用下面的預設值。格式見 note_bat.py 第 12 節。
 #
 # 目前支援的欄位：
 #   "export_dir"：Word 輸出資料夾。可寫 "~/Desktop"（~ 會換成目前使用者的資料夾，
 #                 所以換電腦、換使用者名稱也不用改），也可寫 %USERPROFILE% 之類的環境變數。
+#   （scripts/create_local_config.bat 可以產生範本 local_config.txt，改完把副檔名改成 .json；
+#     範本裡底線開頭的欄位只是備註，這裡不會讀。範本的預設值是抄這裡的，這裡改了範本也要改。）
+#   "tax_rate"  ：營業稅率，寫成小數，例如 0.05 代表 5%（0 以上、小於 1 的數字）。
+#                 新增頁、查詢頁算稅金都用這個值；沒寫、或寫錯就用預設的 0.05（見下方 TAX_RATE）。
+#                 只影響「之後算出來的稅金」，已經存進資料庫的單不會變。
 # ============================================================
 DEFAULT_EXPORT_DIR = os.path.join(os.path.expanduser("~"), "Documents", "HardwareStore匯出")
 
@@ -75,6 +80,27 @@ _LOCAL_CONFIG = _load_local_config()
 # 確保export位置存在（設定檔沒寫或不能用就用預設的「文件\HardwareStore匯出」）
 EXPORT_DIR = _resolve_dir(_LOCAL_CONFIG.get("export_dir"), DEFAULT_EXPORT_DIR)
 
+# 營業稅率：稅金 = 其他品項金額加總 × TAX_RATE，無條件進位成整數（算法在 ui/add_page.py、ui/search_page.py 的 calc_tax）
+DEFAULT_TAX_RATE = 0.05
+
+
+def _resolve_tax_rate(value, default):
+    """
+    把設定檔裡的稅率變成可用的數字。
+    輸入: value 是設定檔的值（可能是 None、字串、亂寫的東西）
+    輸出: 0 以上、小於 1 的 float；沒寫就是 default；寫錯（不是數字、負數、>= 1）印出原因後退回 default
+    （bool 也是 int，True 會被誤當成 1，所以要先排除）
+    """
+    if value is None:
+        return default
+    if isinstance(value, (int, float)) and not isinstance(value, bool) and 0 <= value < 1:
+        return float(value)
+    print("local_config.json 的 tax_rate 要是 0 以上、小於 1 的小數（例如 0.05），改用預設值：", value)
+    return default
+
+
+TAX_RATE = _resolve_tax_rate(_LOCAL_CONFIG.get("tax_rate"), DEFAULT_TAX_RATE)
+
 def asset_path(filename):
     """
     取得 app/assets/ 裡某個資源檔的絕對路徑。
@@ -96,7 +122,7 @@ def ui_path(filename):
 
 
 # ============================================================
-# 給組員：自己的程式放進 app/ 之後，要怎麼改才能整合、才跑得起來
+# 開發規則：新的程式放進 app/ 時，要怎麼寫才能整合、才跑得起來
 # ============================================================
 #
 # 1. 檔案放哪裡
@@ -108,33 +134,26 @@ def ui_path(filename):
 #    新增子資料夾時，裡面一定要放一個空的 __init__.py，不然 import 不到。
 #    資料夾和檔名用英文，不要有空格或 -，也不要跟內建套件同名（例如 sqlite3.py）。
 #
-# 2. import 一律從 app. 開頭，並且刪掉所有 sys.path.append / sys.path.insert
-#      舊：sys.path.append(os.path.join(_HERE, "..", "reference"))
-#          from models import Company, Item, Quote
-#      新：from app.models import Company, Item, Quote
+# 2. import 一律從 app. 開頭，不要用 sys.path.append / sys.path.insert
+#      對：from app.models import Company, Item, Quote
+#      錯：from models import Company, Item, Quote
 #      別的檔案也一樣：from app.database import add_company
 #                      from app.ui.mainwindow import MyApp
 #
 # 3. 路徑一律從 paths.py 拿，不要自己寫 "shop.db"、".\\icon.ico" 這種相對路徑
 #    （相對路徑會看「在哪個資料夾執行」，換個地方執行就找不到檔案）
-#      舊：DB_PATH = os.path.join(_HERE, "shop.db")
-#      新：from app.paths import DB_PATH
-#
-#      舊：UIPATH = ".\\practice.ui"
-#          uic.loadUi(UIPATH, self)
-#      新：from app.paths import ui_path
-#          uic.loadUi(ui_path("userinterface.ui"), self)
-#
-#      舊：ICONPATH = ".\\icon.ico"
-#      新：from app.paths import asset_path
-#          QIcon(asset_path("icon.ico"))
+#      資料庫：from app.paths import DB_PATH
+#      畫面：  from app.paths import ui_path
+#              uic.loadUi(ui_path("userinterface.ui"), self)
+#      圖片：  from app.paths import asset_path
+#              QIcon(asset_path("icon.ico"))
 #
 # 4. 不要在檔案最外層放會直接執行的東西
 #    QApplication 只在 main.py 建立一次，視窗檔裡只定義 class，不要自己建 QApplication、
 #    不要在最外層 init_db() 或 print()。測試用的程式請包在 if __name__ == "__main__": 裡，
 #    這樣被別的檔案 import 時不會自動跑。
 #
-# 5. 單獨測試自己的檔案，改成在最外層資料夾（main.py 旁邊）用 -m 的方式執行
+# 5. 單獨測試某個檔案，要在 src/（main.py 旁邊）用 -m 的方式執行
 #      對：python -m app.database
 #      錯：cd app 再 python database.py
 #    因為 from app.models ... 要從最外層才找得到 app，從 app 資料夾裡面執行會報
@@ -143,7 +162,7 @@ def ui_path(filename):
 # 6. import 的方向不要繞圈：ui -> database -> models
 #    database.py 不要 import 任何 app.ui 的東西，不然會互相 import、當掉。
 #
-# 7. 整合後的最終測試：在最外層資料夾執行 python main.py，視窗能開、能存資料才算完成。
+# 7. 改完的最終測試：在 src/ 執行 python main.py，視窗能開、能存資料才算完成。
 #
 # ============================================================
 # 補充：為什麼 import 要這樣寫

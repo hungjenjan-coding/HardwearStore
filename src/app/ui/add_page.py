@@ -28,11 +28,12 @@ from PyQt6.QtWidgets import (
 )
 
 from app import database as db
-from app.models import Item, Quote
-from app.paths import asset_path
+from app.models import Item, Quote, NOTE_OPTIONS
+from app.paths import TAX_RATE, asset_path
 from app.ui.source_dialog import ask_sources
 
-TAX_RATE = 0.05  # 稅率（5%）：稅金 = 其他品項金額加總 × TAX_RATE，無條件進位成整數
+# 稅率 TAX_RATE 在 app/paths.py（預設 5%，可由 local/local_config.json 的 tax_rate 改）：
+# 稅金 = 其他品項金額加總 × TAX_RATE，無條件進位成整數
 TAX_NAME = "稅金"  # 稅金顯示名稱
 
 
@@ -154,29 +155,29 @@ class AddPage:
         """從載入的視窗中，依 .ui 的 objectName 取得第 1 頁的 UI 元件"""
         print('add_page.py AddPage._bind_widgets()')
         self.company_lineedit = self.window.findChild(QLineEdit, "company_lineedit")  # 公司編號輸入框
-        self.company_label = self.window.findChild(QLabel, "company_label")  # 公司選單 / 顯示區
+        self.company_label = self.window.findChild(QLabel, "company_label")  # 顯示公司名稱的標籤
         self.dateEdit = self.window.findChild(QDateEdit, "dateEdit")  # 估價單日期元件
 
-        self.iteminformationinput_table = self.window.findChild(QTableWidget, "iteminformationinput_table")  # 品項明細表格        
+        self.iteminformationinput_table = self.window.findChild(QTableWidget, "iteminformationinput_table")  # 上方輸入表（固定 1 列）
         self.add_pushbutton = self.window.findChild(QPushButton, "add_pushbutton")  # 新增品項按鈕
 
-        self.iteminformationshow_table = self.window.findChild(QTableWidget, "iteminformationshow_table")  # 品項明細表格
+        self.iteminformationshow_table = self.window.findChild(QTableWidget, "iteminformationshow_table")  # 下方顯示表（已加入的品項）
         self.trash_pushbutton = self.window.findChild(QPushButton, "trash_pushbutton")  # 刪除品項列按鈕
 
-        self.sum_label = self.window.findChild(QLabel, "sum_label")  # 整張單總金額輸入框
+        self.sum_label = self.window.findChild(QLabel, "sum_label")  # 顯示整張單總金額的標籤
         self.save_pushbutton = self.window.findChild(QPushButton, "save_pushbutton")  # 儲存按鈕
 
 
     def _init_tables(self):
         """初始化兩個表格：上面輸入表（固定 1 列）、下面顯示表（按「新增」後一列一列加上去）"""
         print('add_page.py AddPage._init_tables()')
-        self.iteminformationinput_table.setColumnCount(len(ITEM_COLUMNS))  # 設定輸入表共 10 欄
+        self.iteminformationinput_table.setColumnCount(len(ITEM_COLUMNS))  # 設定輸入表欄數（跟 ITEM_COLUMNS 一樣，目前 10 欄）
         self.iteminformationinput_table.setHorizontalHeaderLabels(ITEM_HEADERS)  # 設定輸入表標題
         self.iteminformationinput_table.setRowCount(0)  # 先清空列數
         self.set_input_row()  # 初始化第 1 列輸入品項列
 
         table = self.iteminformationshow_table
-        table.setColumnCount(len(ITEM_COLUMNS))  # 設定顯示表共 10 欄
+        table.setColumnCount(len(ITEM_COLUMNS))  # 設定顯示表欄數（跟 ITEM_COLUMNS 一樣）
         table.setHorizontalHeaderLabels(ITEM_HEADERS)  # 設定顯示表標題
         table.setRowCount(0)  # 一開始沒有品項
         table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)  # 顯示表只能看不能改
@@ -224,17 +225,25 @@ class AddPage:
         combo.lineEdit().returnPressed.connect(lambda: self.on_input_enter(0))
         self.iteminformationinput_table.setCellWidget(0, 0, combo)  # 放入第 0 欄
 
-        for col in [1, 2, 3, 4, 5, 6, 7, 9]:  # 建立外徑、厚度、角度、內徑、齒數、數量、單價、備註輸入框
+        for col in [1, 2, 3, 4, 5, 6, 7]:  # 建立外徑、厚度、角度、內徑、齒數、數量、單價輸入框
             le = QLineEdit()  # 建立文字輸入框
-            if col in [1, 2, 3, 4, 5, 6, 7]:  # 數值欄位靠右對齊
-                le.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+            le.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)  # 數值欄位靠右對齊
             if col in [COL_QTY, COL_PRICE]:  # 數量或單價變動時重算金額
                 le.textChanged.connect(self.recalculate_input_amount)
-            if col == COL_NOTE:  # 備註打的字跟著更新滑鼠提示，太長看不完時滑鼠停上去看全文
-                le.textChanged.connect(lambda text, w=le: w.setToolTip(note_tip(text)))
             # lambda 裡的 c=col 是先記住這一輪的欄位，不然每一格都會拿到最後一個 col
             le.returnPressed.connect(lambda c=col: self.on_input_enter(c))  # 按 Enter 跳下一格
             self.iteminformationinput_table.setCellWidget(0, col, le)  # 放入對應欄位
+
+        note_combo = QComboBox()  # 欄 9：備註下拉選單（友川 / 磨利），也可以直接打字
+        note_combo.setEditable(True)
+        note_combo.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)  # 打的字不要加進選單
+        note_combo.addItem("")  # 空白選項
+        note_combo.addItems(NOTE_OPTIONS)
+        note_combo.setCurrentIndex(0)  # 一開始是空白
+        # 備註的字跟著更新滑鼠提示，太長看不完時滑鼠停上去看全文
+        note_combo.currentTextChanged.connect(lambda text, w=note_combo: w.setToolTip(note_tip(text)))
+        note_combo.lineEdit().returnPressed.connect(lambda: self.on_input_enter(COL_NOTE))  # 按 Enter = 新增
+        self.iteminformationinput_table.setCellWidget(0, COL_NOTE, note_combo)
 
         amount_item = QTableWidgetItem("")  # 欄 8：金額（數量 × 單價，自動算，唯讀）
         amount_item.setFlags(amount_item.flags() & ~Qt.ItemFlag.ItemIsEditable)  # 設為唯讀
@@ -255,6 +264,8 @@ class AddPage:
                 widget.setFocus()
                 if isinstance(widget, QLineEdit):
                     widget.selectAll()   # 原本有字的話整個選起來，直接打就會蓋掉
+                elif isinstance(widget, QComboBox):
+                    widget.lineEdit().selectAll()
                 return
         self.add_item_row()
 
@@ -319,11 +330,16 @@ class AddPage:
         table = self.iteminformationinput_table
         for col in range(1, len(ITEM_COLUMNS)):
             widget = table.cellWidget(0, col)
-            if isinstance(widget, QLineEdit):
+            if isinstance(widget, (QLineEdit, QComboBox)):   # 備註是下拉選單，其他是輸入框
                 was_tax_mode = not widget.isEnabled()
                 if tax_mode or was_tax_mode:   # 進入或離開稅金模式才清空，一般品項之間切換不動
                     widget.blockSignals(True)  # 清空時先不要觸發重算金額
-                    widget.clear()
+                    if isinstance(widget, QComboBox):
+                        widget.setCurrentIndex(0)
+                        widget.setEditText("")
+                        widget.setToolTip("")
+                    else:
+                        widget.clear()
                     widget.blockSignals(False)
                 widget.setEnabled(not tax_mode)
         if tax_mode:
@@ -485,7 +501,7 @@ class AddPage:
                       for col, (_title, attr, kind) in enumerate(ITEM_COLUMNS)}
             items.append(Item(**values))  # Item(item_name="鋸片", quantity=2, ...)
 
-        # 跳出視窗讓使用者標記每一項是加工還是庫存（結果寫進 item.source）；按取消就不存，回來繼續改
+        # 跳出視窗讓使用者標記每一項是加工還是新品（結果寫進 item.source）；按取消就不存，回來繼續改
         if not ask_sources(self.window, items):
             return
 

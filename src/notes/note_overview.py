@@ -27,10 +27,9 @@ note_overview.py —— 整個專案的「地圖」：檔案放哪、誰呼叫�
 # =====================================================================================
 # 1. 資料夾地圖
 # =====================================================================================
-# 真正的程式在 HardwareStoreSalesSystem/ 裡面（上一層專案根目錄的 archive/ 放練習與舊版草稿，
-# 不屬於現在跑的程式）。
+# 真正的程式在 repo 的 src/ 裡面（repo 名稱 HardwearStore；src 的上一層只放 .gitignore、ai-context/ 這類不屬於程式的東西）。
 #
-#   HardwareStoreSalesSystem/
+#   src/
 #   ├─ main.py              程式入口：python main.py（第 3 節）
 #   ├─ requirements.txt     要安裝的套件：PyQt6、docxtpl、python-docx
 #   ├─ setup.bat / start.bat / update.bat  新電腦安裝 / 雙擊啟動 / 更新（第 8 節、note_bat.py）
@@ -102,7 +101,7 @@ note_overview.py —— 整個專案的「地圖」：檔案放哪、誰呼叫�
 # =====================================================================================
 # 3. 啟動流程
 # =====================================================================================
-# 在 HardwareStoreSalesSystem/ 底下  python main.py：
+# 在 src/ 底下  python main.py：
 #
 #   main.py: main()
 #     1. backup_database()        先備份 shop.db（要在動資料庫「之前」；第一次沒有 shop.db 就跳過）
@@ -270,8 +269,9 @@ note_overview.py —— 整個專案的「地圖」：檔案放哪、誰呼叫�
 #   ● 改視窗標題、圖示、縮放行為
 #       標題：mainwindow.py setWindowTitle；圖示：app/assets/icon.ico（main.py）；縮放 / 捲軸：mainwindow._fit_to_screen
 #   ● 改稅率
-#       ⚠ TAX_RATE = 0.05 定義了兩次：add_page.py（約第 35 行）、search_page.py（約第 86 行），要兩邊一起改。
-#         calc_tax() 也各有一份（內容一樣）。已經存進資料庫的舊單，稅金是「金額」，不會自動變。
+#       TAX_RATE 只在 app/paths.py 定義一次（預設 0.05），add_page.py、search_page.py 都從那裡 import。
+#         要改稅率：在 local/local_config.json 加 "tax_rate": 0.08（只影響這台電腦，之後算出來的稅金）。
+#         calc_tax() 仍各有一份（內容一樣）。已經存進資料庫的舊單，稅金是「金額」，不會自動變。
 #   ● 改「什麼算稅金 / 運費」
 #       ⚠ 判斷散在 4 處：models.py（AllQuotesCurrentPeriod 裡 '稅' not in item.item_name，算月稅額）、
 #         add_page.py 的 is_tax()、search_page.py 的 is_tax()、source_dialog.py 的 SKIP_WORDS = ("稅", "運費")（分類視窗要不要問）。
@@ -315,7 +315,7 @@ note_overview.py —— 整個專案的「地圖」：檔案放哪、誰呼叫�
 # 【備份 app/backup.py】
 #   每次開程式、動資料庫「之前」，把 shop.db 備份到 local/backup/shop_20261210_143005.db（檔名是時間），超過 7 天的自動刪掉。
 #   用 sqlite3 自己的 backup 功能，不是直接複製檔案，所以備份一定是完整的。備份失敗不會讓程式打不開，只在終端機印原因。
-#   還原：先關掉程式 → 把想要的備份複製到 HardwareStoreSalesSystem/local/ → 改名成 shop.db 蓋掉原本的。
+#   還原：先關掉程式 → 把想要的備份複製到 src/local/ → 改名成 shop.db 蓋掉原本的。
 #   手動備份一次：  python -m app.backup
 #
 # 【更新 update.bat】舅舅要更新時才按：下載 GitHub main 的 zip → 把整個資料夾搬進 previous\ → 放新版 → 把 local\ 複製回來。
@@ -327,7 +327,7 @@ note_overview.py —— 整個專案的「地圖」：檔案放哪、誰呼叫�
 #   檢查 PyQt6 / docx / docxtpl 能不能 import（不行就叫你先跑 setup.bat）→ python main.py → 程式當掉（結束碼不是 0）時暫停，讓你看得到錯誤訊息。
 #   .bat 檔要保持純英文（ASCII）：繁體中文 Windows 的命令列用 Big5 讀 .bat，UTF-8 的中文會被當成指令亂執行。
 #
-# 【怎麼執行】一律在 HardwareStoreSalesSystem/（main.py 旁邊）：
+# 【怎麼執行】一律在 src/（main.py 旁邊）：
 #   python main.py                  跑整個程式
 #   python -m app.print             單獨測試列印（-m 的寫法才找得到 app 這個套件）
 #   python -m app.database          只建表

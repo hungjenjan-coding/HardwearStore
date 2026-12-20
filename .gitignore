@@ -182,7 +182,7 @@ cython_debug/
 
 # ===== 本專案自訂 =====
 
-# SQLite 資料庫：第一次執行程式時自動建立（HardwareStoreSalesSystem/local/shop.db），不上傳
+# SQLite 資料庫：第一次執行程式時自動建立（src/local/shop.db），不上傳
 *.db
 *.db-journal
 *.db-wal
@@ -197,5 +197,5 @@ cython_debug/
 PyQt6_3/
 
 # 本機設定與更新器產生的資料夾（只存在使用者電腦上，不上傳）
-HardwareStoreSalesSystem/local/
-HardwareStoreSalesSystem/previous/
+src/local/
+src/previous/

@@ -28,7 +28,7 @@
 # ============================================================
 param(
     [Parameter(Mandatory = $true)][string]$AppDir,
-    [string]$ZipUrl = 'https://github.com/hungjenjan-coding/Python_HardwareStore_SalesRecordSystem_FinalProject/archive/refs/heads/main.zip',
+    [string]$ZipUrl = 'https://github.com/hungjenjan-coding/HardwearStore/archive/refs/heads/main.zip',
     [string]$ZipPath = '',
     [switch]$Yes,
     [switch]$NoPause,
@@ -172,10 +172,10 @@ try {
     $extract = Join-Path $work 'x'
     Expand-Archive -LiteralPath $zip -DestinationPath $extract -Force
 
-    # The zip holds one top folder (<repo>-main); the program is in its HardwareStoreSalesSystem subfolder.
+    # The zip holds one top folder (<repo>-main); the program is in its src subfolder.
     $src = $null
     foreach ($d in Get-ChildItem -LiteralPath $extract -Directory) {
-        $candidate = Join-Path $d.FullName 'HardwareStoreSalesSystem'
+        $candidate = Join-Path $d.FullName 'src'
         if (Test-Path -LiteralPath (Join-Path $candidate 'main.py')) { $src = $candidate; break }
     }
     if (-not $src) { throw 'The downloaded file does not look like this program (main.py not found).' }

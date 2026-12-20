@@ -1,6 +1,6 @@
 # 程式入口：在這個檔案所在的資料夾執行 `python main.py`
 #
-# HardwareStoreSalesSystem/
+# src/
 # ├── main.py
 # ├── requirements.txt
 # ├── start.bat / setup.bat / update.bat   ← 雙擊啟動 / 新電腦安裝 / 更新（update.bat 會呼叫 scripts/update.ps1）
@@ -10,7 +10,7 @@
 # ├── local/                   ← 這台電腦自己的資料（不進 git，update.bat 更新時整個保留）
 # │   ├── shop.db              ← 第一次執行時自動建立
 # │   ├── backup/              ← 資料庫備份（app/backup.py，開程式時自動備份，保留 7 天）
-# │   └── local_config.json    ← 本機設定（可有可無，範例見 local_config.example.json）
+# │   └── local_config.json    ← 本機設定（可有可無，格式見 notes/note_bat.py 第 12 節）
 # ├── merge/                   ← 合併兩台電腦的 shop.db（合併.bat、merge.py）
 # ├── notes/                   ← 開發用小抄
 # └── app/
@@ -30,23 +30,19 @@ import sys
 
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QIcon
-from PyQt6.QtWidgets import QApplication
+from PyQt6.QtWidgets import QApplication, QMessageBox
 
 from app.backup import backup_database
-from app.database import init_db
+from app.database import OutdatedDatabaseError, init_db
 from app.paths import asset_path
 from app.ui.mainwindow import MyApp
 
-# 在我的電腦上的main的位置
-# C:\Users\hzlio\Desktop\p_SalesRecord\Python_HardwareStore_SalesRecordSystem_FinalProject\HardwareStoreSalesSystem
+# 在我的電腦上的 main 的位置：C:\Users\hzlio\Desktop\HardwearStore\src
 
 def main():
     print('main.py main()')
     # 開程式前先備份資料庫（保留 7 天），要在 init_db 之前，備份到的才是還沒動過的樣子
     backup_database()
-
-    # 先確保資料表存在，視窗一打開就可以直接讀資料
-    init_db()
 
     # 強制亮色：Windows 開深色模式時，Qt 會跟著變暗，字會很難看清楚
     # 這個 flag 要在 QApplication 建立之前加（Qt 6.5+ 才有 colorScheme API）
@@ -64,6 +60,14 @@ def main():
         qt_app.setWindowIcon(QIcon(icon_file))
 
     
+    # 先確保資料表存在，視窗一打開就可以直接讀資料
+    # （放在 QApplication 建好之後，資料庫是舊格式時才能跳出提示視窗，而不是只在黑視窗印錯誤）
+    try:
+        init_db()
+    except OutdatedDatabaseError as e:
+        QMessageBox.critical(None, "資料庫需要先更新", str(e))
+        return
+
     window = MyApp()
     window.show()
     try:

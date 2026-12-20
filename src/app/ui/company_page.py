@@ -1,7 +1,7 @@
 """
 第 3 頁「新增/修改/刪除公司資料」的程式
 
-畫面是組員用 Qt Designer 畫好的 HardwareStoreSalesSystem/app/ui/userinterface.ui，
+畫面是組員用 Qt Designer 畫好的 src/app/ui/userinterface.ui，
 這個檔案不畫畫面，只負責「按了會做什麼」：用元件的名字找到元件，再把按鈕接到函式。
 
 畫面分左右兩塊：
@@ -10,15 +10,16 @@
         每一格按 Enter 跳到下一格，最後一格（結算日期）按 Enter 等於按「新增公司」，
         游標回到公司編號（右邊的修改區沒有這個功能）
     右邊「查詢/刪除公司資料」
-        填公司編號 → 按「查詢」（或按 Enter）→ 名稱、地址、郵遞區號、結算日期填進下面
+        填公司編號 → 打字當下就自動查詢（編號含「-」才查）→ 名稱、地址、郵遞區號、結算日期填進下面；
+                    查無這家公司，四格都顯示「無資料」
         改下面的欄位 → 按「修改客戶資料」→ 存回資料庫
         按「清除客戶資料」→ 確認後刪掉這家公司
             （已經有銷貨單的公司不能刪，資料庫會擋下來，避免會計資料憑空消失）
 
-用到的 .ui 元件名稱（跟組員整理的「使用者介面變數名.pdf」第 3 頁一樣）：
+用到的 .ui 元件名稱（以 _find_widgets() 為準）：
     左邊：addcompanyID_lineedit、addcompanyname_lineedit、addcompanylocation_lineedit、
           addcompanypostcode_lineedit、addcompany_pushbutton
-    右邊：searchcompanyID_lineedit、searchcompany_pushbutton、
+    右邊：searchcompanyID_lineedit、
           editcompanyname_lineedit、editcompanylocation_lineedit、editcompanypostcode_lineedit、
           editcompany_pushbutton、deletecompany_pushbutton
     結算日期：左邊 settle_lineedit、settle_radiobutton；右邊 settle_lineedit_2、settle_radiobutton_2
@@ -33,7 +34,7 @@
     一定要存成 self.xxx，不然函式結束後物件會被 Python 回收，按鈕就沒反應了。
 
 ------------------------------------------------------------
-PyQt 基本觀念（詳細說明見 b.py 最上面）
+PyQt 基本觀念（詳細說明見 search_page.py 開頭）
 ------------------------------------------------------------
     findChild(元件種類, "名字")  從 .ui 找出元件，名字要跟 Qt Designer 的 objectName 一樣
     訊號.connect(函式)          使用者做了動作（例如按按鈕 = clicked）就呼叫那個函式
@@ -156,8 +157,7 @@ class CompanyPage:
         """
         把使用者的動作接到處理函式：
             按「新增公司」                → add_company
-            按「查詢」/ 在編號框按 Enter  → search_company
-            編號框的字被改了              → _on_search_id_changed（跟查到的公司不一樣就清空右邊）
+            右邊編號框的字被改了          → search_company（textChanged，打字當下自動查；沒有「查詢」按鈕）
             按「修改客戶資料」            → edit_company
             按「清除客戶資料」            → delete_company
         """
@@ -238,7 +238,11 @@ class CompanyPage:
     # ---------- 右邊：查詢 / 修改 / 刪除 ----------
 
     def search_company(self):
-        """當公司編號輸入框內容改變時，呼叫 db.get_company 取得 Company 物件並顯示名稱"""
+        """
+        右邊的公司編號框內容改變時呼叫：編號含「-」才用 db.get_company 查，
+        查到就把名稱、地址、郵遞區號、結算日期填進下面四格，並記住 current_company_id（修改、刪除用）；
+        查不到（或編號還沒打完）四格都顯示「無資料」。
+        """
         print('company_page.py CompanyPage.search_company()')
         company_id = self.searchcompanyID_lineedit.text().strip()  # 去除前後空白
         display_text = ""  # 預設顯示文字
@@ -253,7 +257,7 @@ class CompanyPage:
         else:
             display_text =  ["無資料"] * 4
 
-        # 資料庫裡沒填的欄位是 None，setText 不能放 None，所以用 or "" 換成空字串
+        # 資料庫裡沒填的地址、郵遞區號是 None；setText(None) 會把格子清成空白，所以不用另外轉換
         self.editcompanyname_lineedit.setText(display_text[0])  # 填入顯示文字
         self.editcompanylocation_lineedit.setText(display_text[1])
         self.editcompanypostcode_lineedit.setText(display_text[2])
@@ -313,7 +317,7 @@ class CompanyPage:
             QMessageBox.warning(self.window, "刪除失敗", "這家公司已經不存在，可能被刪掉了。")
         else:
             show_cursor_tip(self.window, f"公司「{company_id}」已刪除")
-        self.searchcompanyID_lineedit.clear()   # 編號框一清空，_on_search_id_changed 會清掉右邊三格
+        self.searchcompanyID_lineedit.clear()   # 編號框一清空會觸發 search_company（右邊先變「無資料」），下一行再整個清掉
         self._clear_edit_fields()
 
     # ---------- 小工具 ----------

@@ -37,7 +37,7 @@ note_bat.py —— 安裝 / 啟動 / 更新 腳本的小抄
 # =====================================================================================
 # 1. 檔案地圖：每個腳本是誰、什麼時候跑
 # =====================================================================================
-#   HardwareStoreSalesSystem/
+#   HardwearStore/src/   （repo 是 HardwearStore，程式在 src/ 底下；舅舅電腦上的資料夾名稱不限）
 #   ├─ setup.bat        新電腦跑一次：找 Python（沒有就用 winget 裝）→ pip install -r requirements.txt
 #   ├─ start.bat        每天用：確認 Python 和套件都在 → python main.py → 當掉時留住視窗
 #   ├─ update.bat       你叫舅舅更新時才按：只負責「複製 scripts\update.ps1 到暫存再執行」（第 9 節）
@@ -86,7 +86,7 @@ note_bat.py —— 安裝 / 啟動 / 更新 腳本的小抄
 #
 # 【說明】
 #   %0          這個 bat 自己（照你打的樣子）。雙擊時是完整路徑。
-#   %~dp0       這個 bat 所在的「磁碟機 + 資料夾」，結尾一定有反斜線，例如 C:\apps\HardwareStoreSalesSystem\
+#   %~dp0       這個 bat 所在的「磁碟機 + 資料夾」，結尾一定有反斜線，例如 C:\apps\HardwearStore\src\
 #   %~f0        這個 bat 自己的完整路徑（含檔名）
 #   %~n0 / %~x0  不含副檔名的檔名 / 只有副檔名
 #   cd /d       /d 讓它「連磁碟機一起換」；不加的話，bat 在 D 槽、目前在 C 槽，cd 不會真的換過去。
@@ -300,7 +300,7 @@ note_bat.py —— 安裝 / 啟動 / 更新 腳本的小抄
 #        原因：資料庫放錯位置（例如第一次部署漏了、合併完留在 merge\）時，更新會把它搬進 previous\ 不放回來，
 #        新版啟動會建一個全新的空資料庫，看起來像資料全沒了；再更新一次 previous\ 被刪，原本那份就永久消失。
 #        全新電腦（從沒開過程式）本來就沒有 shop.db，回答 Y 即可。
-#   1. 下載 zip 到暫存、解壓到暫存；找到 <repo>-main\HardwareStoreSalesSystem\（要有 main.py）
+#   1. 下載 zip 到暫存、解壓到暫存；找到 <repo>-main\src\（要有 main.py）
 #      並確認新版有 update.bat、scripts\update.ps1（沒有就拒絕，免得舅舅之後再也不能更新）
 #   2. 刪掉舊的 previous\，建一個新的空的
 #   3. 把資料夾裡「除了 previous 以外的所有東西」Move-Item 進 previous\（同磁碟的搬移是改名，很快）
@@ -317,7 +317,7 @@ note_bat.py —— 安裝 / 啟動 / 更新 腳本的小抄
 #   步驟 0~2 失敗（沒網路、zip 壞掉、程式沒關）→ 什麼都還沒動，直接停。
 #
 # 【測試開關】（正常雙擊不會用到）
-#   -ZipPath 檔案   不下載，用本機的 zip（zip 裡要有 <任意名>\HardwareStoreSalesSystem\ 的結構）
+#   -ZipPath 檔案   不下載，用本機的 zip（zip 裡要有 <任意名>\src\ 的結構）
 #   -ZipUrl 網址    改從這個網址下載（測進度條用：在假資料夾旁開  python -m http.server，慢慢送檔案就看得到）
 #   -Yes            不問 (Y/N)        -NoPause   結束時不等 Enter        -SkipPip   不跑 pip
 #   -AllowNoDb      local\shop.db 不存在時也不問（-Yes 不會跳過那一問，因為它是保護資料用的；Mac 版是 --allow-no-db）
@@ -326,7 +326,7 @@ note_bat.py —— 安裝 / 啟動 / 更新 腳本的小抄
 #     （cmd 找不到目前資料夾裡的 bat 時，用完整路徑或 .\update.bat）
 #     檢查：local 內容還在、previous 有舊版、stale 檔案不在外面、previous 沒有巢狀。
 #     失敗路徑也要測：用 [IO.File]::Open 鎖住 local\shop.db（應拒絕）、鎖住 app\paths.py（應還原）。
-#   zip 的做法：把 HardwareStoreSalesSystem 複製到 <某資料夾>\Repo-main\ 下，再用 python 的 zipfile 壓
+#   zip 的做法：把 src 複製到 <某資料夾>\Repo-main\ 下，再用 python 的 zipfile 壓
 #     （zipfile 對中文檔名會設 UTF-8 旗標，和 GitHub 的 zip 一樣，Expand-Archive 才讀得到中文模板檔名）。
 #
 # 【還沒實測過的】從 GitHub 真的下載那一步。第一次推上 main 後，在自己電腦跑一次 update.bat 確認。
@@ -343,10 +343,13 @@ note_bat.py —— 安裝 / 啟動 / 更新 腳本的小抄
 #         這樣 update.ps1 的保留清單永遠只有 'local'，不用跟著改。
 #         直接改程式碼來適應某台電腦 = 下次更新就被蓋掉，要改成寫進 local_config.json。
 #
-# 【local_config.json 形狀】（範例：local_config.example.json，在程式資料夾最外層）
+# 【local_config.json 形狀】（放在 local/ 底下）
 #   {
-#     "export_dir": "~/Desktop"
+#     "export_dir": "~/Desktop",
+#     "tax_rate": 0.05
 #   }
+#   "tax_rate"     營業稅率（0 以上、小於 1 的小數）。預設 0.05。新增頁、查詢頁算稅金都用它（paths.TAX_RATE）；
+#                  寫錯就退回預設。只影響之後算出來的稅金，已存進資料庫的單不會變。
 #   "export_dir"   Word 輸出資料夾。預設「文件\HardwareStore匯出」。
 #                  ~ 換成目前使用者的資料夾 → 換電腦、換使用者名稱都不用改；也可用 %USERPROFILE% 這類環境變數。
 #                  路徑不能用（例如換電腦後那個磁碟機不存在）→ 自動退回預設，不會讓程式打不開。
@@ -356,8 +359,7 @@ note_bat.py —— 安裝 / 啟動 / 更新 腳本的小抄
 # 【新增一個本機設定】
 #   1. app/paths.py：  某設定 = _resolve_dir(_LOCAL_CONFIG.get("欄位名"), 預設值)   （路徑類）
 #                      或直接 _LOCAL_CONFIG.get("欄位名", 預設值)                    （其他類）
-#   2. local_config.example.json 補上欄位和範例值
-#   3. 這一節補一行說明
+#   2. 這一節補一行說明
 #
 # 【merge/ 不在保留範圍】
 #   merge/（合併.bat + merge.py，運作方式看 note_merge.py）是「程式」，更新時會被換掉；
@@ -371,7 +373,7 @@ note_bat.py —— 安裝 / 啟動 / 更新 腳本的小抄
 # =====================================================================================
 # 他現在的版本沒有 update.bat、資料也還不在 local\，所以第一次要手動：
 #   1. 先看他現在手改了什麼（目前只知道 Word 輸出改到桌面；改 paths.py 的 EXPORT_DIR）
-#   2. 關掉程式，把他整個舊資料夾改名備份（例如 HardwareStoreSalesSystem_舊），不要刪
+#   2. 關掉程式，把他整個舊資料夾改名備份（例如 HardwearStore_舊），不要刪
 #   3. 把新版整個資料夾放到原本的位置
 #   4. 建 local\：舊的 shop.db → local\shop.db；舊的 assets\backup\ → local\backup\
 #      （漏了的話，之後按更新會跳「local\shop.db was not found」警告擋你，見第 11 節）
@@ -492,5 +494,5 @@ note_bat.py —— 安裝 / 啟動 / 更新 腳本的小抄
 #     （.gitattributes 已設 *.command text eol=lf；新增 .command 要自己 git update-index --chmod=+x）
 #   □ 推上 main？（舅舅下次按更新就拿到；沒要給他的改動先別推）
 #   □ 如果改了 local\ 以外的資料夾結構 → 舅舅電腦上舊的 update.ps1 要能看懂新的 zip：
-#     update.ps1 現在寫死「zip 裡找 <任意資料夾>\HardwareStoreSalesSystem\（要有 main.py）」，
+#     update.ps1 現在寫死「zip 裡找 <任意資料夾>\src\（要有 main.py）」，
 #     改了這個結構 = 他那邊的舊更新器會失敗，只能再手動部署一次。

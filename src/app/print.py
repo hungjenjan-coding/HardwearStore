@@ -24,7 +24,7 @@ from app.database import get_pending_labels, mark_labels_printed
 # 流程（搜尋頁「匯出請款單」按鈕）：
 #   1. 按一次 → database.enqueue_invoice(公司, 開始日, 結束日) 放進待印佇列
 #   2. 累積好了 → print_pending_invoices() 把佇列裡全部合併成一個 A4 的 .docx
-#      模板是 A6，一張 A4 放 4 張（2 x 2），印完沿虛線裁開
+#      模板是 A6 大小的內容，一張 A4 放 6 張（2 欄 x 3 列），印完沿中線裁開
 #
 # 會計週期由公司的 settle_day（結算日）決定，日期範圍決定要印哪幾期：
 #   settle_day = 25  → 週期是「上個月 26 號 ~ 這個月 25 號」
@@ -154,26 +154,27 @@ def invoice_data(company_id, start_date, end_date):
     return build_data(company, periods)
 
 
-# ---------- A6 合併到 A4 ----------
+# ---------- 請款單合併到 A4 ----------
 # 單位都是 twip（1/20 pt，Word 內部用的單位；1 公分 = 567 twip）
-# A4 = 11906 x 16838，A6 = 5953 x 8391，A4 剛好放 2 x 2 張 A6
-# 頁邊界留 5mm（印表機邊緣印不到），格子內再補到每張 A6 的四邊都是 1 公分（跟模板一樣）
-# 格子的分界剛好在 A4 的正中間（= A6 的邊），對折或從中間裁開就是 A6
-INVOICES_PER_SHEET = 4
+# A4 = 11906 x 16838，一張請款單占 A4 的 1/2 寬 x 1/3 高（約 10.5 x 9.9 公分），一頁 2 欄 x 3 列
+# 頁邊界留 5mm（印表機邊緣印不到），格子內再補到每張的四邊大約 1 公分
+# 左右格子的分界剛好在 A4 的正中間，上下格子的分界在 1/3、2/3 處，沿著裁開就是一張
+INVOICES_PER_SHEET = 6
+_ROWS_PER_PAGE = 3
 _A4_W, _A4_H = 11906, 16838
 _PAGE_MARGIN = 284
 _CELL_MARGIN = 283
 _A6_MARGIN = 567                                 # 模板的頁邊界：內容離 A6 邊緣 1 公分
 _CELL_W = _A4_W // 2 - _PAGE_MARGIN              # 5669：左右兩格的分界剛好在 A4 正中間
-_ROW_H_TOP = _A4_H // 2 - _PAGE_MARGIN           # 8135：上下兩格的分界剛好在 A4 正中間
-# 下面那一格不用頂到底，留一點位置給表格後面 Word 規定要有的段落，不然會多一頁空白
-_ROW_H_BOTTOM = 8000
+# 每列高度：一頁三列，加起來要比可印高度（A4 高 - 上下頁邊界 = 16270）小一點，
+# 留一點位置給表格後面 Word 規定要有的段落，不然會多一頁空白
+_ROW_H = 5400
 # 注意：Word 的「固定列高」不包含格子的下邊界，設了下邊界整列會變高、擠到下一頁，
 # 所以格子只留上、左、右邊界，下面不留
 
 
 def _render_invoice(data):
-    """用模板產生一張 A6 請款單，回傳它內文的 XML 元素（不含頁面設定）"""
+    """用模板產生一張請款單，回傳它內文的 XML 元素（不含頁面設定）"""
     print('print.py _render_invoice()')
     doc = DocxTemplate(INVOICE_TEMPLATE_DIR)
     # autoescape=True：docxtpl 預設不跳脫特殊字元，公司名稱若有 & < >（例如 "A&B"），
@@ -220,27 +221,26 @@ def _setup_sheet_table(table):
     for i, row in enumerate(table.rows):
         trPr = row._tr.get_or_add_trPr()
         _set(trPr, "w:cantSplit")
-        height = _ROW_H_TOP if i % 2 == 0 else _ROW_H_BOTTOM   # 一頁兩列：上、下
-        _set(trPr, "w:trHeight", val=height, hRule="exact")
+        _set(trPr, "w:trHeight", val=_ROW_H, hRule="exact")
         for j, cell in enumerate(row.cells):
             cell.width = Twips(_CELL_W)
             # 每張 A6 的內容都要離自己的四邊 1 公分（跟模板一樣）：
             # 靠 A4 外側那邊已經有 5mm 頁邊界，格子只要再留 5mm；靠 A4 中間那邊要留滿 1 公分
             # 下邊界一律 0（見上面的注意），所以上下只設上邊界
             tcMar = _set(cell._tc.get_or_add_tcPr(), "w:tcMar")
-            _set(tcMar, "w:top", w=_CELL_MARGIN if i % 2 == 0 else _A6_MARGIN, type="dxa")
+            _set(tcMar, "w:top", w=_CELL_MARGIN if i % _ROWS_PER_PAGE == 0 else _A6_MARGIN, type="dxa")
             _set(tcMar, "w:left", w=_CELL_MARGIN if j == 0 else _A6_MARGIN, type="dxa")
             _set(tcMar, "w:right", w=_A6_MARGIN if j == 0 else _CELL_MARGIN, type="dxa")
 
 
 def merge_invoices_to_a4(data_list, out_path, skip=0):
     """
-    把好幾張 A6 請款單排在 A4 上（由左到右、由上到下，一頁 4 張），存成一個 .docx。
+    把好幾張請款單排在 A4 上（由左到右、由上到下，一頁 6 張），存成一個 .docx。
     輸入: data_list = 每張請款單的模板資料（invoice_data 的回傳值）的 list
           out_path = 存檔路徑
           skip = 前面空幾格（A4 紙上次已經印過一部分時使用，由左到右、由上到下數）
     輸出: out_path
-    注意: 一張 A6 的內容太長（前期太多）會被格子切掉，印之前先看一下
+    注意: 一張請款單的內容太長（前期太多）會被格子切掉，印之前先看一下
     """
     print('print.py merge_invoices_to_a4()')
     # 用模板本身當底，樣式、字型才會一樣；把內容清掉、頁面改成 A4
@@ -337,7 +337,7 @@ def approve_invoice(company_id):
     """
     請款單人工審核通過時呼叫：把這家公司加進待印標籤佇列。
     輸出: 同 enqueue_label，"Success" / "AlreadyQueued" / "IntegrityError"
-    標籤累積後用 label.print_pending_labels() 批次印出
+    標籤累積後用 print_pending_labels() 批次印出（同在 print.py）
     """
     print('print.py approve_invoice()')
     return enqueue_label(company_id)
@@ -346,7 +346,7 @@ def approve_invoice(company_id):
 # 印出地址貼紙
 # ============================================================
 
-LABELS_PER_SHEET = 12
+LABELS_PER_SHEET = 22
 _BLANK = {"zip_code": "", "address": "", "name": ""}   # 空白標籤（模板不會印「台啟」）
 
 def print_labels(companies, skip=0, out_name="地址標籤.docx"):
@@ -356,7 +356,7 @@ def print_labels(companies, skip=0, out_name="地址標籤.docx"):
     輸入: companies = Company list
           skip = 前面跳過幾格（貼紙用過一部分時使用，由左到右、由上到下數）
     輸出: 產生的 .docx 路徑
-    一頁 12 張，超過自動換頁；最後不足的格子留空
+    一頁 22 張（2 欄 x 11 列），超過自動換頁；最後不足的格子留空
     """
     print('print.py print_labels()')
     cells = [_BLANK] * skip
@@ -401,7 +401,7 @@ def print_pending_labels():
 
 
 if __name__ == '__main__':
-    # 在 HardwareStoreSalesSystem/ 底下用  python -m app.print  執行
+    # 在 src/ 底下用  python -m app.print  執行
     print(print_invoice("2-3", "2026-09-15", "2026-12-10"))
 
     path = print_pending_labels()

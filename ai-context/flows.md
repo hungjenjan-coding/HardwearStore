@@ -1,7 +1,10 @@
 # 動作 → 呼叫鏈 → 終點
 
+回到 [INDEX.md](INDEX.md)。路徑相對於 `src/`。原檔是 `notes/note_call_chains.md`（已搬到這裡）；最後核對：commit `42e9af0`。
+
 「終點」= 呼叫鏈最後做事的地方（資料庫函式、跳出的訊息框、或改了畫面上的某個元件）。
 資料庫函式內部的小函式（`get_connection`、`_fetch_quotes` 等）沒有往下展開，資料庫函式就算終點。
+`db.xxx` = `app/database.py`；`invoice_printer.xxx` = `app/print.py`。
 
 ## 查詢頁 `app/ui/search_page.py`
 
@@ -26,7 +29,7 @@
 | 輸入列按 Enter | `on_input_enter` → 跳到下一格；沒有下一格就接 `add_item_row` | 游標移動，或進入新增 |
 | 按「新增」 | `add_item_row` → `_append_show_row`、`clear_input_row`、`update_tax_row`、`update_total`、`_focus_first_input` | 顯示表多一列、總金額更新 |
 | 按 🗑️ | `remove_item_row` → `update_tax_row` → `update_total` | 該列刪掉、總金額更新 |
-| 按「儲存」 | `save_entry` → `db.get_company` → `ask_sources` → `db.add_quote` → `on_quote_saved`（註解寫是 `searchpage.refresh_query_table`）→ `clear_entry_form` | 資料庫新增、查詢頁刷新、表單清空 |
+| 按「儲存」 | `save_entry` → `db.get_company` → `ask_sources`（按取消就中止）→ `db.add_quote` → `on_quote_saved`（= `searchpage.refresh_query_table`，在 `mainwindow.py` 接線）→ `clear_entry_form` | 資料庫新增、查詢頁刷新、表單清空 |
 
 ## 公司頁 `app/ui/company_page.py`
 
@@ -41,6 +44,21 @@
 ## 備註
 
 - `refresh_query_table` 是查詢頁最大的匯集點：查詢鍵、兩個日期、品名、公司、刪除、修改完成都會走到它，新增頁存檔後也會通知它。
-- `company_page.py` 第 152、307 行的註解提到 `_on_search_id_changed`，這個函式已不存在，現在是 `search_company` 直接接 `textChanged`。
+- 公司頁右邊沒有「查詢」按鈕：`search_company` 直接接編號框的 `textChanged`（舊註解提到的 `_on_search_id_changed` 已不存在，註解已更正）。
 - `delete_company` 清空編號框會再觸發一次 `search_company`（`textChanged` 的副作用），結果無害。
-- 「存檔後通知查詢頁」的接線在 `mainwindow.py`，是依 `add_page.py` 的註解推斷，沒有核對。
+- 「存檔後通知查詢頁」的接線已核對：`mainwindow.py` 的 `AddPage(self, on_quote_saved=self.searchpage.refresh_query_table)`。
+
+## 跨檔流程
+
+### 啟動
+`main.main` → `backup.backup_database` → `database.init_db`（`_create_tables`、`_fill_default_catalog`）→ `QApplication` → `MyApp()`（`SearchPage` → `AddPage` → `CompanyPage` → `_fit_to_screen`）→ `qt_app.exec()`。
+
+### 請款單 + 地址標籤（跨 UI / print / database）
+1. 查詢頁按「匯出請款單」→ `SearchPage.print_invoice`：`invoice_printer.invoice_data`（驗證；失敗是 `ValueError` 直接顯示）→ `db.enqueue_invoice`（已在佇列回 `AlreadyQueued`）。
+2. 跳出「全部列印 / 繼續累積」。累積時只是佇列變長，一次只能一家公司，要多家就換公司再按。
+3. 「全部列印」→ `_print_pending_invoices` → `print.print_pending_invoices`：逐筆 `invoice_data` → `merge_invoices_to_a4`（A4 拼 4 張）→ `db.mark_invoices_printed`（失敗的留在佇列）→ 對成功的公司 `db.enqueue_label` → `print.print_pending_labels` → `print_labels` → `db.mark_labels_printed`。
+4. 回到 UI：用 `open_path` 以預設程式開啟 `.docx`；沒有 Word 就開資料夾並顯示路徑。
+輸出位置：`paths.EXPORT_DIR`（預設 `~/Documents/HardwareStore匯出`，可被 `local/local_config.json` 覆寫）。
+
+### 修改一張單（查詢頁修改狀態）
+`toggle_edit` → `start_edit`（`editing_quote` 設為該 `Quote`、表格換成只剩這張）→ 改格子時 `_on_item_changed` 重算（受 `_updating` 旗子保護）→ `save_edit` → `collect_items` → `db.update_quote`（刪光舊品項重寫）→ `_end_edit` → `refresh_query_table`。再按一次 ✏️ = 放棄。

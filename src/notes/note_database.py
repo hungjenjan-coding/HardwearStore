@@ -398,7 +398,7 @@ note_database.py —— app/database.py（資料庫層）的小抄
 #
 # ---- 食譜 E：想暫時看資料庫裡有什麼 ----
 #   python -c "import sqlite3; c=sqlite3.connect('local/shop.db'); print(c.execute('SELECT * FROM companies').fetchall())"
-#   （在 HardwareStoreSalesSystem/ 底下執行）；或用免費的 DB Browser for SQLite 直接打開 shop.db 看、改。
+#   （在 src/ 底下執行）；或用免費的 DB Browser for SQLite 直接打開 shop.db 看、改。
 #
 # ---- 食譜 F：測試資料庫函式不想弄髒真實資料 ----
 #   sqlite3.connect(":memory:") 是只存在記憶體的臨時資料庫，關閉就消失，適合隨手試 SQL；
