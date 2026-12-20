@@ -62,7 +62,7 @@
   進入前的值存在 `_saved_filters`，離開時 `_restore_filters` 還原（所以改完那張單可能因不符合原篩選而不在表格裡）。
   `_update_edit_header` 讓分隔列、標題跟著改；`save_edit` 以這兩個框為準，公司查不到就擋下留在修改狀態。
 - 修改狀態下「備註」格是下拉選單（`NOTE_OPTIONS`，可打字）；`_text(row, col)` 遇到放元件的格子會讀元件的 `currentText()`。
-- 所有下拉選單的字型都是 22px（跟外徑一樣）：表格內的元件繼承表格樣式；`itemname_comboBox` 在 `.ui` 裡自己設了樣式。
+- 所有輸入框 / 下拉選單的字型都是 22px（跟表格一樣）：**表格格子裡的元件不會自動繼承表格的 `font-size`**（第 1 頁輸入列在視窗顯示前就建好，會停在預設 9pt、也不會跟著縮放）；所以 `.ui` 兩個表格（`iteminformationinput_table`、`iteminformation_table_2`）的樣式表多了 `QTableWidget QLineEdit, QTableWidget QComboBox, QTableWidget QComboBox QAbstractItemView` 規則，`scaling.py` 縮放樣式表時會一起算。`itemname_comboBox` 在 `.ui` 裡自己設了樣式。新增表格內元件時不用再設字體。
 - 匯出請款單：先用 `invoice_printer.invoice_data` 驗證 → `db.enqueue_invoice` → 問「全部列印 / 繼續累積」→ 全部列印才合併輸出並用預設程式開 `.docx`（沒有 Word 就開資料夾並提示路徑）。一次只能一家公司。
 
 ### CompanyPage（第 3 頁）

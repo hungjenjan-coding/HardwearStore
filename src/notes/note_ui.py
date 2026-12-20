@@ -877,7 +877,7 @@ note_ui.py —— app/ui/ 底下五個檔案的小抄
 # 下拉選單打了不在選項裡的字，存進資料庫被擋           可編輯的 QComboBox 可以打任何字              存檔前檢查 text in 選項 list（食譜 K）
 # 備註（下拉選單格）讀出來是空的                      格子的值在 cellWidget 裡，item() 讀到的是空字串   用 cellWidget(...).currentText()（_text 已處理）
 # 修改狀態改了日期 / 公司，表格被查詢洗掉              refresh_query_table 沒擋修改狀態              它一開頭要 if self.editing_quote is not None: return（食譜 N）
-# 下拉選單的選項字比別的欄小                          下拉選單沒有跟表格拿到同樣的字型                放在表格格子裡會繼承表格的 font-size；放在 .ui 的獨立元件要自己設 styleSheet
+# 下拉選單的選項字比別的欄小                          下拉選單沒有跟表格拿到同樣的字型                表格格子裡的元件不會自動繼承表格的 font-size（顯示前建好的更不會）；要在 .ui 表格樣式表加 QTableWidget QComboBox {…} 規則，獨立元件則自己設 styleSheet
 # 彈出視窗按取消，資料還是被改了                      在 exec() 之前就改了物件                    確定之後才呼叫 apply_choices 寫回
 # 彈出視窗一閃就不見 / 沒有卡住等使用者                忘了呼叫 dialog.exec()（只建立了沒顯示）       用 exec()，並檢查回傳 == QDialog.DialogCode.Accepted
 # 彈出視窗跑到主視窗後面 / 不置中                     建立時沒傳 parent                           super().__init__(parent)，parent 傳主視窗

@@ -396,6 +396,13 @@ QTableWidget {
     color: #333333;
 }
 
+/* 格子裡放的元件（輸入框、下拉選單）和下拉展開的清單，字體跟表格一樣。
+   第 1 頁的輸入列在視窗顯示前就建好了，不會自動繼承表格的字體；寫在這裡，縮放程式（scaling.py）才會連它們一起縮放 */
+QTableWidget QLineEdit, QTableWidget QComboBox, QTableWidget QComboBox QAbstractItemView {
+    font-size: 22px;
+    font-family: &quot;Microsoft JhengHei&quot;;
+}
+
 /* 如果想特別指定表格上方標題（Header）的文字大小與粗細 */
 QHeaderView::section {
     font-size: 22px;
@@ -542,6 +549,13 @@ QTableWidget {
     font-size: 22px;
     font-family: &quot;Microsoft JhengHei&quot;;
     color: #333333;
+}
+
+/* 格子裡放的元件（輸入框、下拉選單）和下拉展開的清單，字體跟表格一樣。
+   第 1 頁的輸入列在視窗顯示前就建好了，不會自動繼承表格的字體；寫在這裡，縮放程式（scaling.py）才會連它們一起縮放 */
+QTableWidget QLineEdit, QTableWidget QComboBox, QTableWidget QComboBox QAbstractItemView {
+    font-size: 22px;
+    font-family: &quot;Microsoft JhengHei&quot;;
 }
 
 /* 如果想特別指定表格上方標題（Header）的文字大小與粗細 */
