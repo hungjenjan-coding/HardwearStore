@@ -575,7 +575,7 @@ note_ui.py —— app/ui/ 底下五個檔案的小抄
 #   source_to_text(值)       → 資料庫的 None 顯示「不算」，"加工"/"新品" 原樣
 #   text_to_source("文字")   → 反過來：「不算」→ None
 #   SOURCE_TEXTS            → ["加工", "新品", "不算"]（下拉選單的選項）；NO_SOURCE_TEXT = "不算"
-#   default_source("品名")   → 同一品名上次選的（db.get_last_source），從來沒選過就是 "新品"
+#   default_source("品名", 備註="")  → 備註含「磨利」就是 "加工"；否則同一品名上次選的（db.get_last_source），從來沒選過就是 "新品"
 #   這種「顯示文字 ↔ 資料庫值」的互轉函式，集中在一個地方，兩頁才不會各寫一套、不一致。
 
 

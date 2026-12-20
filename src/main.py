@@ -27,6 +27,7 @@
 
 import os
 import sys
+from datetime import datetime
 
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QIcon
@@ -40,6 +41,7 @@ from app.ui.mainwindow import MyApp
 # 在我的電腦上的 main 的位置：C:\Users\hzlio\Desktop\HardwearStore\src
 
 def main():
+    a=datetime.today()
     print('main.py main()')
     # 開程式前先備份資料庫（保留 7 天），要在 init_db 之前，備份到的才是還沒動過的樣子
     backup_database()
@@ -65,6 +67,8 @@ def main():
     
     window = MyApp()
     window.show()
+    b=datetime.today()
+    print(b-a)
     try:
         sys.exit(qt_app.exec())
     except SystemExit:

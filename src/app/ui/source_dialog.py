@@ -24,6 +24,7 @@ from app import database as db
 
 NO_SOURCE_TEXT = "不算"   # 資料庫存 None（NULL）的時候，畫面上顯示的字
 SOURCE_TEXTS = [db.SOURCE_PROCESS, db.SOURCE_NEW, NO_SOURCE_TEXT]   # 下拉選單的選項
+PROCESS_NOTE = "磨利"   # 備註含這個字的品項，分類預設是加工
 
 # 品名含這些字就不用問（稅金、運費），直接存 None
 SKIP_WORDS = ("稅", "運費")
@@ -60,9 +61,14 @@ def text_to_source(text):
     return None if text == NO_SOURCE_TEXT else text
 
 
-def default_source(item_name):
-    """視窗的預設值：同一個品名上次選的；從來沒選過就是新品"""
+def default_source(item_name, note=""):
+    """
+    視窗的預設值：備註含「磨利」→ 加工；否則同一個品名上次選的；從來沒選過就是新品。
+    備註優先：磨利是加工的活，不管這個品名上次選什麼。
+    """
     print('source_dialog.py default_source()')
+    if PROCESS_NOTE in (note or ""):
+        return db.SOURCE_PROCESS
     return db.get_last_source(item_name) or db.SOURCE_NEW
 
 
@@ -98,7 +104,7 @@ class SourceDialog(QDialog):
                 self.table.setItem(row, col, cell)
             combo = QComboBox()
             combo.addItems(SOURCE_TEXTS)
-            combo.setCurrentText(default_source(item.item_name))
+            combo.setCurrentText(default_source(item.item_name, item.note))
             self.table.setCellWidget(row, 3, combo)
             self.combos.append(combo)
         layout.addWidget(self.table)

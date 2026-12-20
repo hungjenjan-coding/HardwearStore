@@ -152,7 +152,7 @@ note_overview.py —— 整個專案的「地圖」：檔案放哪、誰呼叫�
 #                           → 檢查公司編號、有品項 → db.get_company
 #                           → 顯示表每一列轉成 Item（用 ITEM_COLUMNS 的型別）
 #                           → ask_sources(window, items) 〔source_dialog〕：跳出「標記加工 / 新品」視窗
-#                                 稅金、運費自動跳過（source = None）；其他每項一個下拉選單，預設 = db.get_last_source(品名) 或 "新品"
+#                                 稅金、運費自動跳過（source = None）；其他每項一個下拉選單，預設 = 備註含「磨利」→ "加工"，否則 db.get_last_source(品名) 或 "新品"
 #                                 按取消 → 回傳 False → save_entry 直接 return，什麼都沒存
 #                           → Quote(公司編號, 日期, 公司名稱, items)
 #                           → status = db.add_quote(quote) 〔database〕：寫單頭 → 寫每個品項 → commit（任何一步失敗整張不存）
