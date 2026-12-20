@@ -163,17 +163,6 @@ def check_database(conn, name):
             f"「{name}」的資料表結構跟目前的程式不一致（可能是別的版本建的）：\n"
             + "\n".join(problems) + "\n合併前要先讓兩份資料的結構一致。")
 
-    # 分類「庫存」已經改名「新品」：還沒轉換的舊資料庫不能合併（合併出來的新資料庫會依 A 的結構建表，
-    # 結構跟資料的分類字樣對不上，寫入會被 CHECK 擋下來）
-    order_items_sql = conn.execute(
-        "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'order_items'").fetchone()[0]
-    if "'庫存'" in order_items_sql:
-        raise MergeError(
-            f"「{name}」的品項分類還是舊的「庫存」（新版程式改成「新品」）。\n"
-            "請先對這個檔案執行 scripts 資料夾裡的 migrate_stock_to_new.py（會把庫存改成新品，改之前自動備份），再合併。\n"
-            "做法：在程式資料夾（src）打開終端機，執行\n"
-            "    python scripts/migrate_stock_to_new.py 這個檔案的完整路徑")
-
     # payments（收款）功能已經拿掉了，舊檔裡的空表可以忽略；有資料就不能默默丟掉
     if table_columns(conn, "payments"):
         n = conn.execute("SELECT count(*) FROM payments").fetchone()[0]

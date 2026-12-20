@@ -31,7 +31,7 @@ note_print.py —— app/print.py（請款單、地址標籤列印）的小抄
 #   【請款單】
 #     資料庫的銷貨單 ──(依公司結算日分「期」)──> dict（公司名稱、前期、本月、總欠額）
 #          ──(docxtpl 填進 請款單模板.docx，一張 A6)──> 好幾張 A6 的 XML
-#          ──(python-docx + 手寫 XML 排成 2x2 表格)──> 一頁 A4 放 4 張的 .docx，存到 EXPORT_DIR
+#          ──(python-docx + 手寫 XML 排成 2 欄 x 3 列表格)──> 一頁 A4 放 6 張的 .docx，存到 EXPORT_DIR
 #   【地址標籤】
 #     待印公司 list ──> {"rows": [[左格, 右格], ...]} ──(docxtpl 填進 標籤模板.docx)──> .docx
 #
@@ -147,7 +147,7 @@ note_print.py —— app/print.py（請款單、地址標籤列印）的小抄
 #   sec.page_width = Twips(11906); sec.page_height = Twips(16838)         # 紙張大小
 #   sec.top_margin = sec.bottom_margin = Twips(284)                        # 上下邊界（連續賦值：兩個都設）
 #   sec.left_margin = sec.right_margin = Twips(284)                        # 左右邊界
-#   例：A4 = 11906 x 16838 twip；A6 = 5953 x 8391 twip；A4 剛好放 2x2 張 A6。
+#   例：A4 = 11906 x 16838 twip；A6 = 5953 x 8391 twip；A4 一頁放 2 欄 x 3 列的請款單。
 #
 # ---------- 4-C 表格 ----------
 #   table = doc.add_table(rows=列數, cols=欄數)    # 在文件最後加表格 → Table
@@ -287,7 +287,7 @@ note_print.py —— app/print.py（請款單、地址標籤列印）的小抄
 #   ---- 請款單：排版輸出 ----
 #   _render_invoice(data)             → [XML 元素]   填好一張 A6 的內容（第 3-A 節）
 #   _set(parent, tag, **屬性)         → 元素         建 XML 元素的小工具（第 5-A 節）
-#   _setup_sheet_table(table)         → None         設定 2x2 表格的格式（第 5-C 節）
+#   _setup_sheet_table(table)         → None         設定 2x3 表格的格式（第 5-C 節）
 #   merge_invoices_to_a4(data_list, out_path)  → out_path   多張排進 A4 並存檔
 #   print_invoice(公司編號, 開始, 結束)          → .docx 路徑  單獨一張（測試用）
 #   print_pending_invoices()          → (請款單路徑, 標籤路徑, 失敗清單)；佇列空 → (None, None, [])
@@ -300,8 +300,8 @@ note_print.py —— app/print.py（請款單、地址標籤列印）的小抄
 #        cells = [空白] * skip + 每家公司一格；補成偶數；每兩格一列 → {"rows": rows} 填模板
 #        常用切片：  [cells[i:i+2] for i in range(0, len(cells), 2)]  → 每 2 個一組（range 第三個參數是步長）
 #   print_pending_labels()            → .docx 路徑 或 None（佇列空）
-#        next_cell = (skip + 這次印幾張) % 12    % 12：滿 12 張一頁就回到 0
-#   常數：INVOICES_PER_SHEET = 4（一張 A4 幾張請款單）、LABELS_PER_SHEET = 12（一頁幾格標籤）
+#        next_cell = (skip + 這次印幾張) % 22    % 22：滿 22 張一頁就回到 0
+#   常數：INVOICES_PER_SHEET = 6（一張 A4 幾張請款單）、LABELS_PER_SHEET = 22（一頁幾格標籤）
 #
 #   ---- 與 UI 的接點 ----
 #   search_page.py 用 invoice_data（先檢查）→ db.enqueue_invoice → 使用者按「全部列印」→ print_pending_invoices()
@@ -319,7 +319,7 @@ note_print.py —— app/print.py（請款單、地址標籤列印）的小抄
 #      並在 build_data 的前期每一筆 dict 加對應的 key。
 #
 # ---- 食譜 B：改一張 A4 放幾張（例：2 張，左右並排）----
-#   模板是 A6，A4 能放的數量由 _CELL_W、_ROW_H_*、表格 2x2 這幾個決定：
+#   模板是 A6，A4 能放的數量由 _CELL_W、_ROW_H、_ROWS_PER_PAGE、表格 2 欄 x 3 列 這幾個決定：
 #     - INVOICES_PER_SHEET 只是給 UI 顯示用的說明文字，改它不會改排版
 #     - 真正的排版在 merge_invoices_to_a4：cols=2、rows=(n+1)//2、_ROW_H_TOP/_ROW_H_BOTTOM
 #     - 換紙張尺寸要同時改 _A4_W/_A4_H 與模板（模板本身是 A6）

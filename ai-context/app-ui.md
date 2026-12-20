@@ -14,7 +14,7 @@
 | `add_page.py` | 第 1 頁 `AddPage`：新增銷貨單 |
 | `search_page.py` | 第 2 頁 `SearchPage`：查詢 / 修改 / 刪除、匯出請款單（最大的檔，約 870 行） |
 | `company_page.py` | 第 3 頁 `CompanyPage`：公司資料 CRUD |
-| `source_dialog.py` | 儲存時跳出的「加工 / 庫存」視窗，和 DB 值 ↔ 畫面文字的轉換 |
+| `source_dialog.py` | 儲存時跳出的「加工 / 新品」視窗，和 DB 值 ↔ 畫面文字的轉換（只有 None ↔「不算」） |
 | `scaling.py` | `ProportionalScaler`：視窗大小變了就等比例縮放所有元件 |
 
 ## 依賴
@@ -47,6 +47,7 @@
 ### AddPage（第 1 頁）
 - 上方「輸入表」固定 1 列，下方「顯示表」是已加入的品項。按「新增」把輸入列搬到顯示表；按「儲存」才寫 DB。
 - Enter 跳格順序 `INPUT_ORDER`（金額跳過）；備註格按 Enter = 按「新增」。
+- 備註是可打字的下拉選單（空白 / 友川 / 磨利，選項在 `models.NOTE_OPTIONS`，兩頁共用）；稅金模式下和其他輸入格一樣鎖住並清空。
 - 稅金：品名含「稅」→ 其他格鎖住，金額 = 顯示表其他品項加總 × 5%（`Decimal` 無條件進位）；稅金列固定放最下面，品項增刪時自動重算。
 - 儲存流程：驗證公司（編號要含 `-`、公司存在、至少一項）→ 組 `Item` → `ask_sources`（取消就不存）→ `db.add_quote` → 成功才呼叫 `on_quote_saved`、清空表單。
 - `add_page.py` 同時放 `calc_tax`、`is_tax`、`parse_number` 等工具函式（`search_page.py` 另有一份）。
@@ -56,7 +57,12 @@
 - `self._updating`：程式自己改格子時設 `True`，擋掉 `itemChanged` 的遞迴重算。**改表格內容的程式碼要遵守這個旗子。**
 - 表格結構：每張單先一條「分隔列」（單號/日期/公司），下面接該單的品項列（11 欄，最後一欄「分類」）；每格用 `ORDER_ID_ROLE` 藏單號，點哪一列都知道是哪張單。
 - 查詢條件（`_collect_filtered_quotes`）：填了公司 → `get_quotes_by_company`；填了品名 → `get_quotes_by_item`；兩個都填取**單號交集**；都沒填 → `get_quotes_by_date`。開始日 > 結束日時當作不限日期。
-- 日期、品名一改就自動重新查詢；`refresh_query_table` 是匯集點。
+- 日期、品名一改就自動重新查詢；`refresh_query_table` 是匯集點（修改狀態下一開頭就 return）。
+- **修改狀態借用搜尋列**：公司編號框 = 這張單的公司（可改）、右邊日期框（`enddate_dateedit`）= 這張單的日期（可改）、左邊日期框唯讀；
+  進入前的值存在 `_saved_filters`，離開時 `_restore_filters` 還原（所以改完那張單可能因不符合原篩選而不在表格裡）。
+  `_update_edit_header` 讓分隔列、標題跟著改；`save_edit` 以這兩個框為準，公司查不到就擋下留在修改狀態。
+- 修改狀態下「備註」格是下拉選單（`NOTE_OPTIONS`，可打字）；`_text(row, col)` 遇到放元件的格子會讀元件的 `currentText()`。
+- 所有下拉選單的字型都是 22px（跟外徑一樣）：表格內的元件繼承表格樣式；`itemname_comboBox` 在 `.ui` 裡自己設了樣式。
 - 匯出請款單：先用 `invoice_printer.invoice_data` 驗證 → `db.enqueue_invoice` → 問「全部列印 / 繼續累積」→ 全部列印才合併輸出並用預設程式開 `.docx`（沒有 Word 就開資料夾並提示路徑）。一次只能一家公司。
 
 ### CompanyPage（第 3 頁）
@@ -66,8 +72,8 @@
 
 ### source_dialog
 - `needs_source(item_name)`：品名含「稅」或「運費」不問，存 `None`。
-- 預設值 `default_source`：該品名上次標記的來源，沒有就「庫存」。
-- 搜尋頁修改狀態的「分類」欄用同一組 `SOURCE_TEXTS`（加工 / 庫存 / 不算）。
+- 預設值 `default_source`：該品名上次標記的來源，沒有就「新品」。
+- 搜尋頁修改狀態的「分類」欄用同一組 `SOURCE_TEXTS`（加工 / 新品 / 不算）。
 
 ### scaling
 - `.ui` 是固定座標，Windows 顯示比例 150%/200% 時角落會跑出螢幕。`ProportionalScaler` 監聽分頁大小，等比例重算位置、大小、字體（改寫樣式表中的 `px`）、表格欄寬列高，最小 0.5 倍。

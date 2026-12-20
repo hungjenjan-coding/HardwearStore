@@ -10,7 +10,7 @@
 | `paths.py` | 所有路徑的唯一來源：`DB_PATH`、`BACKUP_DIR`、`EXPORT_DIR`、模板路徑、`asset_path()`、`ui_path()`；讀 `local/local_config.json` | 無 |
 | `models.py` | 資料類別：`Company`、`Item`、`Quote`、`AllQuotesCurrentPeriod` | 無 |
 | `database.py` | 全部 SQL。CRUD + 兩個列印佇列 | `models`、`paths` |
-| `print.py` | 請款單（算會計週期、填 Word 模板、A6 拼 A4）與地址標籤（12 格） | `database`、`models`、`paths` |
+| `print.py` | 請款單（算會計週期、填 Word 模板、A6 拼 A4）與地址標籤（22 格） | `database`、`models`、`paths` |
 | `backup.py` | 開程式時備份 `shop.db`，保留 7 天 | `paths` |
 | `assets/` | `icon.ico`、`trash.png`、`nobgpencil.png`、`請款單模板.docx`、`標籤模板.docx` | — |
 
@@ -31,7 +31,8 @@
 - 讀設定檔用 `utf-8-sig`（容許記事本的 BOM）；壞檔/不存在 → 全用預設，不報錯。
 
 ### models.py
-- `Item.source`：`"加工"` / `"庫存"` / `None`（稅金、運費為 `None`）。
+- `Item.source`：`"加工"` / `"新品"` / `None`（稅金、運費為 `None`）。
+- `NOTE_OPTIONS = ["友川", "磨利"]`：備註下拉選單的常用選項（新增頁、查詢頁修改狀態共用；備註仍可自由打字）。
 - `Item.item_id`、`Quote.order_id` 存進 DB 前是 `None`，存成功後由 `database` 回填。
 - `Quote.items` 預設 `None` → 建構時換成新 list（避免可變預設值共用）。
 - `AllQuotesCurrentPeriod`：一個會計週期的彙總。`month_amount`（非稅品項加總）、`month_tax`（品名含「稅」者加總）、`month_total`。
@@ -47,7 +48,7 @@
 - `invoice_data` 的錯誤用 `ValueError`，**訊息直接顯示給使用者**。
 - 會計週期：`period_of(d, settle_day)` 回傳 `(開始, 結束)`；`settle_day == MONTH_END(0)` 或超過當月天數 → 月底結算。`split_by_settle_day` 把範圍內的單分週期；**最後一個週期 = 結束日所在的「本期」**，前期若沒有單則不印。
 - 總欠額 = 前期各期（金額+稅）加總 + 本期（金額+稅）。
-- 排版：模板是 A6，`merge_invoices_to_a4` 以 twip 為單位手動拼成 A4（2×2、`INVOICES_PER_SHEET = 4`），印完沿虛線裁開。標籤一頁 12 格（`LABELS_PER_SHEET`，一列兩格）。
+- 排版：模板是 A6，`merge_invoices_to_a4` 以 twip 為單位手動拼成 A4（2 欄 × 3 列、`INVOICES_PER_SHEET = 6`），印完沿線裁開。標籤一頁 22 格（2 欄 × 11 列）（`LABELS_PER_SHEET`，一列兩格）。
 - 渲染用 `autoescape=True`：公司名/地址含 `& < >` 時不跳脫整格文字會消失。
 - 檔名用公司編號不用名稱（名稱可能含不合法檔名字元）。
 - `print_pending_labels()` **每次都從貼紙左上角第一格開始**，印完 `next_label_cell` 重設為 0。`print_labels` 的 `skip` 參數與 `database.get_next_label_cell/set_next_label_cell` 目前沒有任何呼叫者（保留給「貼紙用過一部分」的功能）。

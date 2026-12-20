@@ -20,7 +20,7 @@ sales_orders   order_id INTEGER PK AUTOINCREMENT, company_id FK→companies, ord
 order_items    item_id PK AUTOINCREMENT, order_id FK→sales_orders, item_name NOT NULL,
                outer_diameter REAL, thickness REAL, angle REAL, inner_diameter REAL, teeth INTEGER,
                quantity INTEGER NOT NULL DEFAULT 1, unit_price INTEGER NOT NULL, amount INTEGER NOT NULL,
-               note TEXT, source TEXT CHECK IN ('加工','庫存')          -- NULL = 不算（稅金、運費）
+               note TEXT, source TEXT CHECK IN ('加工','新品')          -- NULL = 不算（稅金、運費）
 item_catalog   item_name TEXT PK                                          -- 品名下拉選單
 label_queue    queue_id PK, company_id FK, created_at, printed_at        -- printed_at NULL = 待印
 invoice_queue  queue_id PK, company_id FK, start_date, end_date, created_at, printed_at
@@ -44,7 +44,7 @@ settings       key TEXT PK, value TEXT                                    -- 目
 | | `delete_quote` | 先刪 `order_items` 再刪 `sales_orders`（外鍵順序） |
 | 銷貨單查詢 | `get_quote`、`get_quotes_by_company/date/item` | 都經 `_fetch_quotes`；結果依 `order_date, order_id` 由舊到新；公司名稱用子查詢帶出 |
 | | `get_quotes_by_item` | `LIKE '%品名%'`，已跳脫 `% _ \`；**回傳整張單的全部品項**，不只符合的那項 |
-| 加工/庫存 | `get_last_source` | 該品名最近一次非 NULL 的 `source`，給對話框預設值 |
+| 加工/新品 | `get_last_source` | 該品名最近一次非 NULL 的 `source`，給對話框預設值 |
 | 品名清單 | `get_catalog_items`（有用）、`add_catalog_item`、`delete_catalog_item`（未被呼叫） | 目前 UI **沒有**編輯品名清單的功能 |
 | 標籤佇列 | `enqueue_label`、`get_pending_labels`、`mark_labels_printed` | 未印的同公司不重複入列；`mark_labels_printed` 同時寫 `next_label_cell` |
 | | `get_next_label_cell`、`set_next_label_cell` | 未被呼叫 |

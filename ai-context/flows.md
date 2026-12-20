@@ -56,7 +56,7 @@
 ### 請款單 + 地址標籤（跨 UI / print / database）
 1. 查詢頁按「匯出請款單」→ `SearchPage.print_invoice`：`invoice_printer.invoice_data`（驗證；失敗是 `ValueError` 直接顯示）→ `db.enqueue_invoice`（已在佇列回 `AlreadyQueued`）。
 2. 跳出「全部列印 / 繼續累積」。累積時只是佇列變長，一次只能一家公司，要多家就換公司再按。
-3. 「全部列印」→ `_print_pending_invoices` → `print.print_pending_invoices`：逐筆 `invoice_data` → `merge_invoices_to_a4`（A4 拼 4 張）→ `db.mark_invoices_printed`（失敗的留在佇列）→ 對成功的公司 `db.enqueue_label` → `print.print_pending_labels` → `print_labels` → `db.mark_labels_printed`。
+3. 「全部列印」→ `_print_pending_invoices` → `print.print_pending_invoices`：逐筆 `invoice_data` → `merge_invoices_to_a4`（A4 拼 6 張）→ `db.mark_invoices_printed`（失敗的留在佇列）→ 對成功的公司 `db.enqueue_label` → `print.print_pending_labels` → `print_labels` → `db.mark_labels_printed`。
 4. 回到 UI：用 `open_path` 以預設程式開啟 `.docx`；沒有 Word 就開資料夾並顯示路徑。
 輸出位置：`paths.EXPORT_DIR`（預設 `~/Documents/HardwareStore匯出`，可被 `local/local_config.json` 覆寫）。
 

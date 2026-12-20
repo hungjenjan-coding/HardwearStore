@@ -44,6 +44,7 @@ note_bat.py —— 安裝 / 啟動 / 更新 腳本的小抄
 #   ├─ scripts/update.ps1   更新的真正邏輯（PowerShell；第 10、11 節）
 #                         不用跟 main.py 同級：程式資料夾是 update.bat 用 -AppDir 傳進去的，所以只有 update.bat 要在 main.py 旁邊
 #   ├─ 使用說明.txt     給舅舅看：哪個 bat 幹嘛、怎麼操作
+#   ├─ scripts/list_companies.bat / .py        唯讀列出 shop.db 所有公司（mode=ro）
 #   ├─ scripts/*.command  macOS 版的 setup / start / update（舅舅用 Windows，所以放在 scripts/；Mac 要用時複製出來，第 14 節）
 #   ├─ merge/合併.bat   合併兩台電腦的 shop.db（和 start.bat 一樣先找 Python，再跑 merge.py；小抄 note_merge.py）
 #   ├─ local/           這台電腦自己的資料（第 12 節）           ← 不進 git，更新時整個保留

@@ -16,10 +16,8 @@
 
 表結構改了（多了欄位）的話，舊的 shop.db 不會自己變。
 測試用的 shop.db 可以刪掉讓 init_db() 重建；已經在舅舅電腦上用的不能刪，要另外寫 migration（獨立的新檔案，
-放在 scripts/）。update.bat 只換程式，不會動 local/shop.db，所以改了表結構一定要有 migration，舊資料庫才對得上。
-目前的 migration：
-    scripts/migrate_stock_to_new.py   分類「庫存」改名「新品」（重建 order_items，CHECK 限制跟著換）
-舊的資料庫還沒跑過它的話，init_db() 會丟 OutdatedDatabaseError，程式不會開起來。
+之後才會有）。update.bat 只換程式，不會動 local/shop.db，所以改了表結構不寫 migration，舊資料庫就會對不上。
+
 
 單獨執行：在 src/ 底下  python -m app.database  → 建表
 """
@@ -34,10 +32,6 @@ MONTH_END = 0
 # 品項的來源（order_items.source）：加工 / 新品；稅金、運費這種不算的存 None（NULL）
 SOURCE_PROCESS = "加工"
 SOURCE_NEW = "新品"
-
-
-class OutdatedDatabaseError(Exception):
-    """shop.db 的結構是舊版的（還沒執行 migration），程式不能用它。訊息直接顯示給使用者看。"""
 
 # 店裡常用的品名（組長整理的清單），第一次建資料庫時先放進下拉選單
 # 「銑」音同「顯」，但店裡都念「洗」
@@ -67,33 +61,15 @@ def init_db():
     """
     建立專案需要的 7 張表。表已經存在就跳過，所以重複執行也沒關係。
     品名清單是空的時候（第一次建表），會順便放入 DEFAULT_CATALOG_ITEMS。
-    資料庫是舊結構（分類還是「庫存」）→ 丟 OutdatedDatabaseError，要先執行 scripts/migrate_stock_to_new。
     """
     print('database.py init_db()')
     conn = get_connection()
     try:
         _create_tables(conn)
-        _check_schema_is_current(conn)
         _fill_default_catalog(conn)
         conn.commit()
     finally:
         conn.close()
-
-
-def _check_schema_is_current(conn):
-    """
-    init_db 用的：確認 order_items 已經是「新品」的結構。
-    舊結構的 CHECK 只收「加工 / 庫存」，新版程式存「新品」會被擋下來，每次儲存都失敗；
-    所以開程式時就先擋住，講清楚要做什麼，不要等到使用者儲存才發現。
-    """
-    print('database.py _check_schema_is_current()')
-    row = conn.execute("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'order_items'").fetchone()
-    if row is not None and "'庫存'" in row[0]:
-        raise OutdatedDatabaseError(
-            "資料庫還是舊的格式（品項分類是「庫存」，新版改成「新品」）。\n\n"
-            "請先關掉程式，到程式資料夾的 scripts 資料夾，\n"
-            "雙擊「migrate_stock_to_new.bat」把資料轉成新格式（會先自動備份），\n"
-            "完成後再重新開啟程式。")
 
 
 def _create_tables(conn):

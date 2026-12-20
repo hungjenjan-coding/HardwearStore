@@ -43,7 +43,7 @@ main.py → app/ui/mainwindow.py → app/ui/{add,search,company}_page.py → app
 1. `backup_database()`：把 `local/shop.db` 備份到 `local/backup/`（必須在 `init_db` 之前）
 2. `init_db()`：`CREATE TABLE IF NOT EXISTS` 七張表，品名清單是空的才塞預設品名
 3. 強制亮色主題，建 `QApplication`，設 icon
-4. `MyApp()`（`app/ui/mainwindow.py`）載入 `userinterface.ui`，建三個分頁物件，接跨頁通知，套用等比例縮放
+4. `MyApp()（`app/ui/mainwindow.py`）載入 `userinterface.ui`，建三個分頁物件，接跨頁通知，套用等比例縮放
 
 ## 想改 X → 看哪裡
 
@@ -65,7 +65,7 @@ main.py → app/ui/mainwindow.py → app/ui/{add,search,company}_page.py → app
 |---|---|
 | 稅金 = 其他品項加總 × 稅率，無條件進位（稅率只定義在 `paths.TAX_RATE`，已集中） | 算法 `calc_tax` 仍各有一份：`ui/add_page.py`、`ui/search_page.py` |
 | 「品名含『稅』= 稅額那一列」 | `ui/add_page.py:is_tax`、`ui/search_page.py:is_tax`、`models.py:AllQuotesCurrentPeriod`（`'稅' not in item_name`） |
-| 「稅金、運費不問加工/庫存，存 NULL」 | `ui/source_dialog.py:SKIP_WORDS`（含「稅」「運費」） |
+| 「稅金、運費不問加工/新品，存 NULL」 | `ui/source_dialog.py:SKIP_WORDS`（含「稅」「運費」） |
 | 七張表的欄位 | `database.py:_create_tables`、`merge/merge.py:EXPECTED_COLUMNS`（不一致時合併會直接停下） |
 | 結算日 0 = 月底 | `database.py:MONTH_END`、`print.py`、`ui/company_page.py` 的 `read_settle_day`/`show_settle_day`、`merge.py:settle_text` |
 | 品項表欄位（新增頁 10 欄；查詢頁 10 欄 + 最後一欄「分類」） | `ui/add_page.py:ITEM_COLUMNS`、`ui/search_page.py:ITEM_COLUMNS`；欄位的屬性名稱必須和 `models.Item` 的屬性同名（用 `Item(**values)` 建立，不靠順序） |

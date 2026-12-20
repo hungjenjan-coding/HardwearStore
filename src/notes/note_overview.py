@@ -34,7 +34,8 @@ note_overview.py —— 整個專案的「地圖」：檔案放哪、誰呼叫�
 #   ├─ requirements.txt     要安裝的套件：PyQt6、docxtpl、python-docx
 #   ├─ setup.bat / start.bat / update.bat  新電腦安裝 / 雙擊啟動 / 更新（第 8 節、note_bat.py）
 #   │                     scripts/ 放 update.ps1（update.bat 呼叫的更新程式）和 macOS 用的 setup / start / update.command
-#   │                     （Mac 要用時複製到 main.py 旁邊）；使用說明.txt 是給舅舅看的操作步驟
+#   │                     （Mac 要用時複製到 main.py 旁邊）、list_companies（唯讀列出公司）；
+#   │                     使用說明.txt 是給舅舅看的操作步驟
 #   ├─ local/               這台電腦自己的資料；.gitignore 不上傳，update.bat 更新時整個保留
 #   │    ├─ shop.db         資料庫檔案（第一次執行時自動建立）
 #   │    ├─ backup/         資料庫自動備份（保留 7 天）
@@ -56,7 +57,7 @@ note_overview.py —— 整個專案的「地圖」：檔案放哪、誰呼叫�
 #             ├─ add_page.py        第 1 頁「新增估價單」
 #             ├─ search_page.py     第 2 頁「查詢 / 修改 / 刪除交易紀錄」+ 匯出請款單
 #             ├─ company_page.py    第 3 頁「新增 / 修改 / 刪除公司資料」
-#             └─ source_dialog.py   存檔時跳出的「標記加工 / 庫存」視窗，及分類文字轉換的小函式
+#             └─ source_dialog.py   存檔時跳出的「標記加工 / 新品」視窗，及分類文字轉換的小函式
 #
 # 命名小規則：資料夾與檔名用英文、不要有空格或 -，也不要跟內建套件同名（例如 sqlite3.py）；
 #            新增子資料夾要放一個空的 __init__.py，不然 import 不到。
@@ -139,7 +140,8 @@ note_overview.py —— 整個專案的「地圖」：檔案放哪、誰呼叫�
 #   1. 打公司編號           company_lineedit.textChanged → AddPage.on_company_id_changed 〔add_page〕
 #                           → db.get_company（有 "-" 才查）→ company_label 顯示公司名稱或「查無此公司」
 #   2. 填輸入列（上面那一列）  數量 / 單價 textChanged → recalculate_input_amount 〔add_page〕 → 金額格自動 = 數量 × 單價
-#                           每格按 Enter → on_input_enter：跳到下一個可填的格；最後一格 = 按「新增」
+#                           每格按 Enter → on_input_enter：跳到下一個可填的格；最後一格（備註）= 按「新增」
+#                           備註是可打字的下拉選單（空白 / 友川 / 磨利，選項在 models.NOTE_OPTIONS）
 #                           品名選「稅金」→ on_item_name_changed：其他格鎖住，稅 = 下表其他品項加總 × TAX_RATE（無條件進位）
 #   3. 按「新增」           add_pushbutton.clicked → add_item_row 〔add_page〕
 #                           → 檢查必填、數字格式（parse_number）→ 錯就 QMessageBox.warning 並停
@@ -149,8 +151,8 @@ note_overview.py —— 整個專案的「地圖」：檔案放哪、誰呼叫�
 #   5. 按「儲存」           save_pushbutton.clicked → save_entry 〔add_page〕
 #                           → 檢查公司編號、有品項 → db.get_company
 #                           → 顯示表每一列轉成 Item（用 ITEM_COLUMNS 的型別）
-#                           → ask_sources(window, items) 〔source_dialog〕：跳出「標記加工 / 庫存」視窗
-#                                 稅金、運費自動跳過（source = None）；其他每項一個下拉選單，預設 = db.get_last_source(品名) 或 "庫存"
+#                           → ask_sources(window, items) 〔source_dialog〕：跳出「標記加工 / 新品」視窗
+#                                 稅金、運費自動跳過（source = None）；其他每項一個下拉選單，預設 = db.get_last_source(品名) 或 "新品"
 #                                 按取消 → 回傳 False → save_entry 直接 return，什麼都沒存
 #                           → Quote(公司編號, 日期, 公司名稱, items)
 #                           → status = db.add_quote(quote) 〔database〕：寫單頭 → 寫每個品項 → commit（任何一步失敗整張不存）
@@ -172,10 +174,15 @@ note_overview.py —— 整個專案的「地圖」：檔案放哪、誰呼叫�
 #   刪除：  按 🗑️ → delete_order → QMessageBox.question 確認 → db.delete_quote（連品項一起刪）→ _end_edit → 重新查詢
 #   修改：  按 ✏️ → toggle_edit → start_edit
 #             editing_quote = db.get_quote(單號)；表格換成「只有這張單」、可編輯；查詢按鈕停用；標題顯示「修改單號 N」
+#             搜尋列暫時變成這張單的「公司」和「日期」欄：公司編號框 = 這張單的公司（可改）、右邊日期框 = 這張單的日期（可改）、
+#             左邊日期框唯讀；進入前的值存在 _saved_filters，離開（存檔 / 放棄 / 刪除）時 _restore_filters 還原。
+#             公司或日期一改，_update_edit_header 就更新最上面的分隔列和標題。
+#             備註格換成下拉選單（空白 / 友川 / 磨利，可打字）；分類格也是下拉選單（加工 / 新品 / 不算）
 #           改格子 → itemChanged → _on_item_changed：數量 / 單價 → 重算那列總額；品名 → 稅金 / 運費的「分類」鎖成「不算」
 #                    → _update_edit_totals（有稅金列就用 calc_tax 重算）
 #           按「更新交易紀錄」→ save_edit → collect_items（表格 → Item list，並收集錯誤）
-#                    → Quote(…, 原單號) → db.update_quote（改單頭、刪舊品項、寫新品項，同一個交易）→ _end_edit
+#                    → 公司編號查不到就跳「查無公司編號」並留在修改狀態；公司、日期以搜尋列那兩個框為準
+#                    → Quote(新公司, 新日期, …, 原單號) → db.update_quote（改單頭、刪舊品項、寫新品項，同一個交易）→ _end_edit
 #           再按一次 ✏️ → 問要不要放棄修改。
 #   兩種狀態：self.editing_quote 是 None = 查詢狀態；是 Quote = 修改狀態（修改狀態下 refresh_query_table 會直接 return）。
 #
@@ -188,7 +195,7 @@ note_overview.py —— 整個專案的「地圖」：檔案放哪、誰呼叫�
 #   4. 跳出詢問框           「全部列印」/「繼續累積」。累積：換一家公司再按，最後一次印出。
 #   5. 全部列印             _print_pending_invoices → invoice_printer.print_pending_invoices() 〔print〕
 #                           → db.get_pending_invoices → 逐筆 invoice_data（失敗的記進失敗清單，留在佇列裡）
-#                           → merge_invoices_to_a4：每張填進 請款單模板.docx，排成一頁 4 張的 A4（note_print.py 第 5 節）
+#                           → merge_invoices_to_a4：每張填進 請款單模板.docx，排成一頁 6 張（2 欄 x 3 列）的 A4（note_print.py 第 5 節）
 #                           → db.mark_invoices_printed
 #                           → 這些公司各 db.enqueue_label → print_pending_labels → print_labels（標籤模板.docx）
 #                           → 回傳 (請款單路徑, 標籤路徑, 失敗清單) → open_path 用預設程式（Word）打開；沒有 Word 就開資料夾
@@ -249,7 +256,7 @@ note_overview.py —— 整個專案的「地圖」：檔案放哪、誰呼叫�
 #   日期      一律 'YYYY-MM-DD' 字串（字串比大小就等於日期先後）
 #   稅金      品名含「稅」字的那一列就是稅金；稅 = 其他品項金額加總 × TAX_RATE（0.05），無條件進位成整數（用 Decimal 算）
 #   結算日    companies.settle_day：1~31 = 每月幾號結算；0 = 月底（MONTH_END）。結算日大於當月天數 → 當月最後一天
-#   分類      order_items.source：'加工' / '庫存' / None；None 畫面上顯示「不算」，稅金與運費固定是 None
+#   分類      order_items.source：'加工' / '新品' / None；None 畫面上顯示「不算」，稅金與運費固定是 None
 #   佇列      標籤、請款單的待印清單：printed_at 是 NULL = 還沒印；印完才填時間
 #   錢        金額、單價、數量都是整數（台幣沒有小數）
 
@@ -284,15 +291,17 @@ note_overview.py —— 整個專案的「地圖」：檔案放哪、誰呼叫�
 #         4. add_page.ITEM_COLUMNS、COL_* 常數、INPUT_ORDER、set_input_row（輸入列的元件）
 #         5. search_page.ITEM_COLUMNS、COL_* 常數、HEADERS、_append_item_row；COL_SOURCE 是「最後一欄」，插欄位會讓它位移
 #         6. .ui 的表格欄寬（若有設）
-#   ● 改「加工 / 庫存」的選項
-#       文字：source_dialog.SOURCE_TEXTS；資料庫的值：database.SOURCE_PROCESS / SOURCE_STOCK；
-#       ⚠ order_items.source 有 CHECK (source IN ('加工', '庫存'))，SQLite 不能 ALTER 改 CHECK，要重建表。
+#   ● 改「加工 / 新品」的選項（或改名）
+#       文字：source_dialog.SOURCE_TEXTS；資料庫的值：database.SOURCE_PROCESS / SOURCE_NEW；
+#       ⚠ order_items.source 有 CHECK (source IN ('加工', '新品'))，SQLite 不能 ALTER 改 CHECK，要重建表。
+#   ● 改備註下拉選單的選項（友川 / 磨利…）
+#       models.NOTE_OPTIONS（兩頁共用）。備註還是可以直接打字，所以不用 migration，已存的備註不受影響。
 #   ● 改請款單的長相 / 文字
 #       用 Word 開 app/assets/請款單模板.docx 改（保留 {{ }} 與 {%tr %} 標記）；要多印欄位 → print.build_data 加 key。（note_print.py 食譜 A）
 #   ● 改一張 A4 排幾張請款單 / 版面邊界
 #       print.merge_invoices_to_a4、_setup_sheet_table 與 _A4_*、_CELL_* 常數。INVOICES_PER_SHEET 只是給畫面顯示用的數字，改它不會改排版。
 #   ● 改地址標籤
-#       app/assets/標籤模板.docx；print.print_labels；LABELS_PER_SHEET = 12
+#       app/assets/標籤模板.docx；print.print_labels；LABELS_PER_SHEET = 22
 #   ● 改結算日 / 會計週期怎麼切
 #       print.period_of、_settle_date、split_by_settle_day；畫面端是 company_page.read_settle_day / show_settle_day；
 #       資料庫的限制是 settle_day 0~31。

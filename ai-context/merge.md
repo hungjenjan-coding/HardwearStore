@@ -37,5 +37,5 @@
 ## 與主程式的耦合點（改主程式時要同步）
 
 - `EXPECTED_COLUMNS` 是 `app/database.py:_create_tables` 的**手動複製**：主程式加/改欄位或表，這裡要同步改，否則合併一律失敗（「資料表結構跟目前的程式不一致」）。
-- 寫出的新資料庫必須符合主程式的 CHECK/外鍵（如 `settle_day` 0..31、`source IN ('加工','庫存')`）。
+- 寫出的新資料庫必須符合主程式的 CHECK/外鍵（如 `settle_day` 0..31、`source IN ('加工','新品')`）。
 - 更新器（`update.ps1`）更新時 `merge/` 資料夾裡的檔案會被收走；使用說明要求先把新 `shop.db` 放進 `local/` 再更新。

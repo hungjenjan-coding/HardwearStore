@@ -1,7 +1,7 @@
 """
 note_ui.py —— app/ui/ 底下五個檔案的小抄
     mainwindow.py（主視窗）、add_page.py（第 1 頁）、search_page.py（第 2 頁）、company_page.py（第 3 頁）、
-    source_dialog.py（存檔時跳出的「標記加工 / 庫存」視窗，新增頁用，查詢頁的「分類」欄也共用它的文字）
+    source_dialog.py（存檔時跳出的「標記加工 / 新品」視窗，新增頁用，查詢頁的「分類」欄也共用它的文字）
 
 【範圍】這五個檔案裡用到的「非標準函式庫」東西：PyQt6，以及專案自己寫的 app.database / app.models /
         app.paths / app.print 的「呼叫方式」。
@@ -178,7 +178,7 @@ note_ui.py —— app/ui/ 底下五個檔案的小抄
 #           radiobutton.toggled.connect(lambda checked, le=lineedit: le.setEnabled(not checked))
 #           le.textChanged.connect(lambda text, w=le: w.setToolTip(note_tip(text)))
 #              → textChanged 會傳新文字，所以第一個參數 text 吃掉它；w=le 留給自己的值。
-#                備註框打的字隨時變成滑鼠提示（add_page.py）
+#                備註（下拉選單）打的字、選的字隨時變成滑鼠提示（add_page.py；QComboBox 的 currentTextChanged 也會傳新文字）
 #   為什麼要寫 c=col：lambda 裡的變數是「用到才去找」，不寫的話迴圈跑完每一個 lambda 都拿到最後一個 col。
 #                     寫成預設參數，等於「現在就把這一輪的值存起來」。
 #   小心：clicked 會多傳一個 checked(bool)，若寫 lambda c=col: ... 接 clicked，c 會被 checked 蓋掉！
@@ -195,9 +195,9 @@ note_ui.py —— app/ui/ 底下五個檔案的小抄
 #         槽函式開頭  if self._updating: return
 #   blockSignals 是「整個元件」安靜；旗子是「我的函式自己決定要不要理」，表格這種要靠旗子比較彈性。
 #   ⚠ 會觸發 itemChanged 的不只是改文字：cell.setToolTip(...) 也會（實測）。
-#     例（search_page.py 的 _on_item_changed）：備註格被改 → 要更新提示，但 setToolTip 又會再觸發自己：
+#     例（search_page.py 的 _update_edit_header）：公司、日期一改就更新最上面分隔列的文字，但 setText 又會觸發 itemChanged：
 #         self._updating = True        # 先擋住
-#         cell.setToolTip(note_tip(cell.text()))
+#         cell.setText(新文字)
 #         self._updating = False
 #   這個旗子也保護 clearSpans / setRowCount / insertRow 重新填表時不要一直觸發重算。
 
@@ -277,11 +277,11 @@ note_ui.py —— app/ui/ 底下五個檔案的小抄
 # 讀：       combo.currentText()                   # 目前顯示的文字（選的或打的都拿得到）
 # 寫 / 清：  combo.setCurrentIndex(0)              # 選第 0 個選項（0 開始數），例：回到空白選項
 #            combo.setEditText("")                 # 把可編輯框裡的字直接設成某字串
-#            combo.setCurrentText("庫存")          # 「讓它顯示成這個字」：用字串指定，不必知道是第幾個選項
+#            combo.setCurrentText("新品")          # 「讓它顯示成這個字」：用字串指定，不必知道是第幾個選項
 #                 例：combo.setCurrentText(source_to_text(item.source))
 #                 不可編輯的下拉：字串不在選項裡就沒反應（維持原樣）；
 #                 可編輯的下拉：不管在不在選項裡，都會直接把框裡的字改成那個字串（所以還要自己檢查合不合法，
-#                              search_page.py 存檔時就檢查「分類」只能是 加工 / 庫存 / 不算）。
+#                              search_page.py 存檔時就檢查「分類」只能是 加工 / 新品 / 不算）。
 #                 可編輯時改字不一定會移動 currentIndex，所以讀值一律用 currentText()，不要靠 currentIndex。
 # 啟用 / 停用： combo.setEnabled(False)            # 變灰、不能選。例：稅金、運費那一列的「分類」固定停用
 #            combo.setEnabled(editable and needs_source(item.item_name))     # 條件可以直接放進去
@@ -398,6 +398,9 @@ note_ui.py —— app/ui/ 底下五個檔案的小抄
 #       … 之後讀：  table.cellWidget(row, COL_SOURCE).currentText().strip()
 #       … 品名被改成稅金：  combo = table.cellWidget(cell.row(), COL_SOURCE); combo.setCurrentText("不算"); combo.setEnabled(False)
 #   所以一列裡「前 10 欄是 QTableWidgetItem、最後一欄是元件」是可以混用的。
+#   修改狀態下「備註」欄（COL_NOTE）也是元件（可打字的下拉選單：空白 / 友川 / 磨利，選項在 models.NOTE_OPTIONS）：
+#       格子本身留空字串，值放在 cellWidget 裡；所以 search_page._text(row, col) 會先看那格有沒有 QComboBox，有就讀它的 currentText()，
+#       沒有才讀格子文字。（讀「放元件的格子」一律走 cellWidget，不能只用 item()。）
 #
 # ---------- 12-D 格子的「旗標 flags」：能不能編輯 ----------
 #   cell.flags()                                       # → 這格目前的能力組合
@@ -569,10 +572,10 @@ note_ui.py —— app/ui/ 底下五個檔案的小抄
 #
 # 【配套的小函式（source_dialog.py，頁面也會用）】
 #   needs_source("品名")     → True/False   稅金、運費（品名含「稅」「運費」）不用問，存 None
-#   source_to_text(值)       → 資料庫的 None 顯示「不算」，"加工"/"庫存" 原樣
+#   source_to_text(值)       → 資料庫的 None 顯示「不算」，"加工"/"新品" 原樣
 #   text_to_source("文字")   → 反過來：「不算」→ None
-#   SOURCE_TEXTS            → ["加工", "庫存", "不算"]（下拉選單的選項）；NO_SOURCE_TEXT = "不算"
-#   default_source("品名")   → 同一品名上次選的（db.get_last_source），從來沒選過就是 "庫存"
+#   SOURCE_TEXTS            → ["加工", "新品", "不算"]（下拉選單的選項）；NO_SOURCE_TEXT = "不算"
+#   default_source("品名")   → 同一品名上次選的（db.get_last_source），從來沒選過就是 "新品"
 #   這種「顯示文字 ↔ 資料庫值」的互轉函式，集中在一個地方，兩頁才不會各寫一套、不一致。
 
 
@@ -675,11 +678,12 @@ note_ui.py —— app/ui/ 底下五個檔案的小抄
 #   asset_path("檔名.png") → app/assets/ 底下檔案的絕對路徑字串
 #
 # 【app.models】  from app.models import Company, Item, Quote   （只是放資料的 class，沒有動作）
+#   NOTE_OPTIONS = ["友川", "磨利"]                                      # 備註下拉選單的常用選項（兩頁共用）；備註也可以直接打字
 #   Company(company_id, name, address, zip_code, settle_day)            # 公司；address/zip_code 沒填給 None
 #   Item(item_name, quantity, unit_price, amount,
 #        outer_diameter=None, thickness=None, angle=None, inner_diameter=None,
 #        teeth=None, note="", item_id=None, source=None)                # 一個品項；數字欄沒填給 None
-#                                                                        # source："加工" / "庫存" / None（稅金、運費）
+#                                                                        # source："加工" / "新品" / None（稅金、運費）
 #                                                                        # 新增頁建 Item 時不給 source，存檔前由
 #                                                                        # ask_sources 視窗填進去（第 14-B 節）
 #   Quote(company_id, order_date, company_name, items=None, order_id=None)
@@ -709,9 +713,9 @@ note_ui.py —— app/ui/ 底下五個檔案的小抄
 #         日期都是 'YYYY-MM-DD' 字串，None = 不限；品名是「包含」比對
 #   常用品名：
 #     db.get_catalog_items()          → ["品名", ...]（給下拉選單用）
-#   加工 / 庫存：
-#     db.get_last_source(品名)        → "加工" / "庫存" / None（同品名最近一次的標記，source_dialog.py 當預設值）
-#     db.SOURCE_PROCESS = "加工"、db.SOURCE_STOCK = "庫存"
+#   加工 / 新品：
+#     db.get_last_source(品名)        → "加工" / "新品" / None（同品名最近一次的標記，source_dialog.py 當預設值）
+#     db.SOURCE_PROCESS = "加工"、db.SOURCE_NEW = "新品"
 #   請款單待印清單：
 #     db.enqueue_invoice(公司編號, 開始日期, 結束日期)  → "Success" / "AlreadyQueued" / "IntegrityError"
 #     db.get_pending_invoices()       → [(queue_id, company_id, start_date, end_date), ...]
@@ -722,7 +726,7 @@ note_ui.py —— app/ui/ 底下五個檔案的小抄
 #         → 請款單要填的資料 dict；查不到公司 / 日期顛倒 / 期間沒單 → 丟 ValueError（訊息可以直接給使用者看）
 #   invoice_printer.print_pending_invoices()
 #         → (請款單.docx 路徑, 地址標籤.docx 路徑, 失敗清單[(公司編號, 原因), ...])；佇列是空的 → (None, None, [])
-#   invoice_printer.INVOICES_PER_SHEET → 4（一張 A4 印幾張請款單）
+#   invoice_printer.INVOICES_PER_SHEET → 6（一張 A4 印幾張請款單）
 #   try/except 形狀：
 #       try:
 #           資料 = invoice_printer.invoice_data(公司編號, 開始, 結束)
@@ -734,7 +738,7 @@ note_ui.py —— app/ui/ 底下五個檔案的小抄
 #   ask_sources(parent視窗, [Item])  → True（按了確定，已把每個 item.source 填好）/ False（取消，不改）
 #   needs_source("品名")             → False = 稅金、運費（不用問）
 #   source_to_text(值) / text_to_source("文字")   資料庫值 ↔ 畫面文字（None ↔ "不算"）
-#   SOURCE_TEXTS = ["加工", "庫存", "不算"]；NO_SOURCE_TEXT = "不算"
+#   SOURCE_TEXTS = ["加工", "新品", "不算"]；NO_SOURCE_TEXT = "不算"
 #   （細節見第 14-B 節）
 
 
@@ -818,9 +822,23 @@ note_ui.py —— app/ui/ 底下五個檔案的小抄
 #   存檔時讀取：  text = table.cellWidget(row, COL_X).currentText().strip()
 #                 可編輯的下拉可以打任意字，要檢查 text in 選項 list，不是的就加進錯誤清單
 #
+# ---- 食譜 N：修改狀態「借用」搜尋列的元件當作這張單的欄位 ----（search_page.py 的公司、日期）
+#   想法：修改狀態下查詢按鈕本來就停用、也不重新查詢，所以搜尋列的框閒置著，可以直接借來編輯這張單的公司和日期，不用另外放元件。
+#   進入（start_edit）：
+#       1. 先把 self.editing_quote 設好——之後改框的值觸發的 refresh_query_table 一開頭就 return，不會把表格蓋掉
+#       2. 把原本的值存起來：self._saved_filters = (公司框文字, 左日期, 右日期, 按鈕樣式, 公司名稱標籤)
+#       3. 設成這張單的值：公司框 setText、右日期框 setDate；左日期框 setReadOnly(True) + setButtonSymbols(NoButtons)
+#          （月曆按鈕要一起藏，不然唯讀的日期框還是點得開月曆）
+#   編輯中：框一改就 _update_edit_header（公司框 textChanged、右日期框 dateChanged 都接它）→ 更新分隔列和標題；
+#           不是修改狀態時它一開頭就 return，所以平常查詢不受影響。
+#   存檔（save_edit）：讀框的值；公司用 db.get_company 檢查存在，查不到就 QMessageBox.warning 並 return（留在修改狀態）。
+#   離開（_end_edit → _restore_filters）：還原值時先 blockSignals(True)，免得每設一個框就查詢一次；最後由 _end_edit 查一次。
+#   取捨：離開後查詢條件回到「進入前」，所以改了公司或日期的那張單可能因為不符合原本的篩選而不在表格裡（刻意的，不改動使用者的查詢範圍）。
+#
 # ---- 食譜 L：欄位太小看不完 → 滑鼠停上去看全文 ----
 #   表格格子：  cell.setToolTip(note_tip(文字))
 #   輸入框：    le.textChanged.connect(lambda text, w=le: w.setToolTip(note_tip(text)))
+#   下拉選單：  combo.currentTextChanged.connect(lambda text, w=combo: w.setToolTip(note_tip(text)))   # 備註（add_page、search_page 修改狀態）
 #   表格格子被改後更新提示：用 _updating 旗子包住 setToolTip（因為它會觸發 itemChanged，第 4 節）
 #
 # ---- 食譜 M：條件一改就自動重新查詢（不用按「查詢」）----（search_page.py）
@@ -857,6 +875,9 @@ note_ui.py —— app/ui/ 底下五個檔案的小抄
 # 表格一改格子就無限遞迴 / 卡住                       itemChanged 裡又改格子                      用 _updating 旗子（第 4 節）
 # 改備註 / setToolTip 之後表格又重算一次或卡住        setToolTip 也會發出 itemChanged               用 _updating 旗子包住 setToolTip（第 4 節）
 # 下拉選單打了不在選項裡的字，存進資料庫被擋           可編輯的 QComboBox 可以打任何字              存檔前檢查 text in 選項 list（食譜 K）
+# 備註（下拉選單格）讀出來是空的                      格子的值在 cellWidget 裡，item() 讀到的是空字串   用 cellWidget(...).currentText()（_text 已處理）
+# 修改狀態改了日期 / 公司，表格被查詢洗掉              refresh_query_table 沒擋修改狀態              它一開頭要 if self.editing_quote is not None: return（食譜 N）
+# 下拉選單的選項字比別的欄小                          下拉選單沒有跟表格拿到同樣的字型                放在表格格子裡會繼承表格的 font-size；放在 .ui 的獨立元件要自己設 styleSheet
 # 彈出視窗按取消，資料還是被改了                      在 exec() 之前就改了物件                    確定之後才呼叫 apply_choices 寫回
 # 彈出視窗一閃就不見 / 沒有卡住等使用者                忘了呼叫 dialog.exec()（只建立了沒顯示）       用 exec()，並檢查回傳 == QDialog.DialogCode.Accepted
 # 彈出視窗跑到主視窗後面 / 不置中                     建立時沒傳 parent                           super().__init__(parent)，parent 傳主視窗

@@ -137,7 +137,7 @@ note_database.py —— app/database.py（資料庫層）的小抄
 #           NOT NULL                  不准空（寫 None 會 IntegrityError）。⚠ TEXT 主鍵要自己加 NOT NULL，SQLite 預設允許空
 #           DEFAULT 值                沒給就用這個值
 #           CHECK (條件)              自訂檢查，例如  CHECK (settle_day BETWEEN 0 AND 31)
-#                                     CHECK (source IN ('加工', '庫存'))   ← NULL 通過（NULL 代表「不適用」）
+#                                     CHECK (source IN ('加工', '新品'))   ← NULL 通過（NULL 代表「不適用」）
 #                                     CHECK (amount > 0)
 #
 # 【查】
@@ -184,7 +184,7 @@ note_database.py —— app/database.py（資料庫層）的小抄
 #   order_items（單裡的品項）   item_id(自動編號)、order_id(→sales_orders)、item_name、
 #                              outer_diameter/thickness/angle/inner_diameter(小數，可空)、teeth(整數，可空)、
 #                              quantity(預設 1)、unit_price、amount(整數)、note、
-#                              source('加工'/'庫存'/NULL；稅金、運費是 NULL)
+#                              source('加工'/'新品'/NULL；稅金、運費是 NULL)
 #   item_catalog（常用品名）    item_name(主鍵)      給下拉選單用
 #   label_queue（待印標籤）     queue_id、company_id(→companies)、created_at、printed_at（NULL = 還沒印）
 #   invoice_queue（待印請款單） queue_id、company_id(→companies)、start_date、end_date、created_at、printed_at
@@ -313,7 +313,7 @@ note_database.py —— app/database.py（資料庫層）的小抄
 # =====================================================================================
 # 8. 對外函式字典（輸入、輸出、狀態字串）
 # =====================================================================================
-# 常數：MONTH_END = 0（月底）、SOURCE_PROCESS = "加工"、SOURCE_STOCK = "庫存"、
+# 常數：MONTH_END = 0（月底）、SOURCE_PROCESS = "加工"、SOURCE_NEW = "新品"、
 #       DEFAULT_CATALOG_ITEMS（預設常用品名）。日期一律 'YYYY-MM-DD' 字串。
 #
 # ---- 連線 / 建表 ----
@@ -339,7 +339,7 @@ note_database.py —— app/database.py（資料庫層）的小抄
 #   get_quotes_by_company(公司編號, 開始=None, 結束=None) → [Quote]   日期由舊到新
 #   get_quotes_by_date(開始=None, 結束=None)              → [Quote]   兩個都不給 = 全部
 #   get_quotes_by_item(品名關鍵字, 開始=None, 結束=None)  → [Quote]   「包含」比對；單裡所有品項都會回傳（不只符合的那一項）
-#   get_last_source(品名)                  → "加工" / "庫存" / None   該品名最近一次標記的分類（給分類視窗當預設）
+#   get_last_source(品名)                  → "加工" / "新品" / None   該品名最近一次標記的分類（給分類視窗當預設）
 #
 # ---- 常用品名 ----
 #   add_catalog_item(品名)                 → "Success" / "IntegrityError"（已存在或 None）
